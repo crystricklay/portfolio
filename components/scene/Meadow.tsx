@@ -8,6 +8,7 @@ import type { FlowerModel } from '@/lib/apiary';
 import { getHive } from '@/lib/content';
 import { tokens } from '@/lib/tokens';
 import { glassMaterial } from './materials';
+import { DECOR_LAYER } from './layers';
 import styles from './scene.module.css';
 
 const PETALS = 5;
@@ -86,6 +87,10 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
     });
     for (const m of [stems, petals, centers, hits]) m.current!.instanceMatrix.needsUpdate = true;
   };
+
+  useLayoutEffect(() => {
+    for (const m of [stems, petals, centers, hits]) m.current?.layers.set(DECOR_LAYER);
+  }, []);
 
   useLayoutEffect(() => {
     write(0);

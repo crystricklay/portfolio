@@ -3,7 +3,7 @@ import type { HiveModel } from '@/lib/apiary';
 import { hiveTop, liftedBounds, type FrameSize } from './layout';
 
 /** Downward pitch of the close-up camera. */
-export const FOCUS_PITCH = (22 * Math.PI) / 180;
+export const FOCUS_PITCH = (32 * Math.PI) / 180;
 
 /**
  * Close-up framing for an open hive: fits the hive plus its lifted frames (see liftedBounds).
@@ -25,8 +25,8 @@ export function focusPose(
   const width = b.maxX - b.minX;
   const height = b.maxY - b.minY;
 
-  const usableW = narrow ? 0.82 : 0.48;
-  const usableH = narrow ? 0.36 : 0.72;
+  const usableW = narrow ? 0.74 : 0.4;
+  const usableH = narrow ? 0.32 : 0.58;
   const ndcX = narrow ? 0 : -0.3;
   // Distance at which the group fits; extra margin because the camera looks down at it.
   const distance = Math.max(

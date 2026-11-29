@@ -44,8 +44,9 @@ export function hexPrism(radius: number, height: number, bevel = 0.022): BufferG
 let cellWall: BufferGeometry | null = null;
 
 /**
- * One comb cell wall: a hexagonal ring (pointy-top, as seen from the front), unit radius,
- * extruded towards +Z by `depth`. Instanced and scaled per comb.
+ * One comb cell wall: a hexagonal ring (pointy-top, as seen from the front), unit radius and unit
+ * depth centred on z = 0, so a single instance pokes through the comb plate and reads from both
+ * sides. No bevel: ~48 triangles per cell keeps thousands of instances cheap on weak GPUs.
  */
 export function combCellGeometry(): BufferGeometry {
   if (cellWall) return cellWall;
@@ -66,14 +67,8 @@ export function combCellGeometry(): BufferGeometry {
   outer.closePath();
   inner.closePath();
   outer.holes.push(inner);
-  cellWall = new ExtrudeGeometry(outer, {
-    depth: 1,
-    bevelEnabled: true,
-    bevelThickness: 0.06,
-    bevelSize: 0.05,
-    bevelSegments: 2,
-    curveSegments: 1,
-  });
+  cellWall = new ExtrudeGeometry(outer, { depth: 1, bevelEnabled: false, curveSegments: 1 });
+  cellWall.translate(0, 0, -0.5);
   cellWall.computeVertexNormals();
   return cellWall;
 }

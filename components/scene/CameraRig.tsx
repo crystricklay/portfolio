@@ -8,9 +8,9 @@ import type { HiveModel } from '@/lib/apiary';
 import { focusPose } from './focusPose';
 import type { FrameSize } from './layout';
 
-const OVERVIEW = { position: new Vector3(0, 9.5, 18.5), target: new Vector3(0, 0.9, 0) };
+const OVERVIEW = { position: new Vector3(0, 12, 23.5), target: new Vector3(0, 0.9, 0) };
 /** The beekeeper's spot at the edge of the apiary, where the intro starts. */
-const ENTRANCE = { position: new Vector3(2.5, 1.8, 27), target: new Vector3(0, 1.4, 0) };
+const ENTRANCE = { position: new Vector3(3, 2.4, 32), target: new Vector3(0, 1.4, 0) };
 const TARGET_BOUNDS = new Box3(new Vector3(-16, -6, -16), new Vector3(16, 8, 16));
 
 interface CameraRigProps {
@@ -37,7 +37,7 @@ export function CameraRig({ selected, frames, introActive, resetSignal, reducedM
     c.minPolarAngle = 0.3;
     c.maxPolarAngle = 1.38;
     c.minDistance = 3;
-    c.maxDistance = 30;
+    c.maxDistance = 38;
     c.smoothTime = 0.45;
     c.setBoundary(TARGET_BOUNDS);
   }, []);

@@ -15,9 +15,8 @@ import {
   type InstancedMesh,
 } from 'three';
 import { mulberry32, type FlowerModel, type HiveModel } from '@/lib/apiary';
+import { DECOR_LAYER } from './layers';
 import { flowerHead } from './Meadow';
-
-export const BEE_LAYER = 1;
 
 interface BeesProps {
   hives: HiveModel[];
@@ -27,15 +26,15 @@ interface BeesProps {
   frozenTime?: number;
 }
 
-const BODY_LENGTH = 0.05;
+const BODY_LENGTH = 0.075;
 
 /** Graphite body with two soft light bands, lying along +Z (the direction it flies). */
 function beeBodyGeometry() {
-  const g = new CapsuleGeometry(0.014, BODY_LENGTH - 0.028, 4, 10);
+  const g = new CapsuleGeometry(0.02, BODY_LENGTH - 0.04, 4, 12);
   g.rotateX(Math.PI / 2);
   const pos = g.getAttribute('position');
   const colors = new Float32Array(pos.count * 3);
-  const dark = new Color('#2a2f34');
+  const dark = new Color('#3a4046');
   const band = new Color('#c9ced2');
   const c = new Color();
   for (let i = 0; i < pos.count; i++) {
@@ -50,15 +49,15 @@ function beeBodyGeometry() {
 
 /** One wing: a small rounded quad hinged on its inner edge (x = 0). */
 function wingGeometry() {
-  const g = new PlaneGeometry(0.034, 0.018);
-  g.translate(0.017, 0, 0);
+  const g = new PlaneGeometry(0.05, 0.026);
+  g.translate(0.025, 0, 0);
   g.rotateX(-Math.PI / 2);
   return g;
 }
 
 /**
  * Bees commuting between flowers and the hives that use those skills, on gentle arcs.
- * Bodies and wings are two InstancedMeshes; wings flap every frame. They live on BEE_LAYER, so
+ * Bodies and wings are two InstancedMeshes; wings flap every frame. They live on DECOR_LAYER, so
  * the baked ground shadows ignore them.
  */
 export function Bees({ hives, flowers, count, frozenTime }: BeesProps) {
@@ -84,8 +83,8 @@ export function Bees({ hives, flowers, count, frozenTime }: BeesProps) {
   }, [hives, flowers, count]);
 
   useLayoutEffect(() => {
-    bodies.current?.layers.set(BEE_LAYER);
-    wings.current?.layers.set(BEE_LAYER);
+    bodies.current?.layers.set(DECOR_LAYER);
+    wings.current?.layers.set(DECOR_LAYER);
   }, []);
 
   const tmp = useMemo(
@@ -112,7 +111,7 @@ export function Bees({ hives, flowers, count, frozenTime }: BeesProps) {
 
       const flap = Math.sin(time * 70 + r.wobble) * 0.55 + 0.25;
       for (const side of [-1, 1]) {
-        local.position.set(side * 0.008, 0.01, 0.006);
+        local.position.set(side * 0.012, 0.015, 0.008);
         local.rotation.set(0, side < 0 ? Math.PI : 0, side * flap);
         local.updateMatrix();
         wing.multiplyMatrices(o.matrix, local.matrix);

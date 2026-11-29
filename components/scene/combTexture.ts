@@ -1,0 +1,58 @@
+import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
+import { CELL_RADIUS } from './layout';
+
+/**
+ * One seamless period of the comb lattice used by combCells(): pointy-top cells, horizontal period
+ * w = sqrt(3) * r, vertical period 3r (two rows). Repeating it by (width / w, height / 3r) on a plate
+ * reproduces the instanced comb at a fraction of the cost (used for frames parked inside hives).
+ */
+let tile: CanvasTexture | null = null;
+
+export function combTile(): CanvasTexture {
+  if (tile) return tile;
+  const px = 64; // pixels per cell radius
+  const w = Math.sqrt(3) * px;
+  const h = 3 * px;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(w);
+  canvas.height = Math.round(h);
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#c9c7c1'; // cell floor (shadowed)
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const centres: [number, number][] = [];
+  for (const [cx, cy] of [[0, 0], [w / 2, 1.5 * px]] as [number, number][])
+    for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) centres.push([cx + dx, cy + dy]);
+  for (const [cx, cy] of centres) {
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = Math.PI / 6 + (k * Math.PI) / 3;
+      const x = cx + px * Math.cos(a);
+      const y = cy + px * Math.sin(a);
+      if (k === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    const g = ctx.createRadialGradient(cx, cy, px * 0.1, cx, cy, px);
+    g.addColorStop(0, '#d9d7d1');
+    g.addColorStop(0.78, '#e7e5e0');
+    g.addColorStop(1, '#f4f3ef');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = px * 0.24;
+    ctx.strokeStyle = '#f4f3ef';
+    ctx.stroke();
+  }
+  tile = new CanvasTexture(canvas);
+  tile.wrapS = tile.wrapT = RepeatWrapping;
+  tile.colorSpace = SRGBColorSpace;
+  tile.anisotropy = 8;
+  return tile;
+}
+
+/** A per-size view of the shared tile (clones share the image, only the transform differs). */
+export function combTileFor(width: number, height: number): Texture {
+  const t = combTile().clone();
+  t.repeat.set(width / (Math.sqrt(3) * CELL_RADIUS), height / (3 * CELL_RADIUS));
+  t.needsUpdate = true;
+  return t;
+}

@@ -25,6 +25,8 @@ const BAND = 0.018;
 
 export interface HiveState {
   selected: boolean;
+  /** Another hive is open: this one sinks below the floor to leave a clean stage. */
+  offstage: boolean;
   hovered: boolean;
   focused: boolean;
   /** Linked to the active skill. */
@@ -56,9 +58,10 @@ function yearSpan(model: HiveModel) {
   return end ? (end === start ? start : `${start} – ${end}`) : `${start} – now`;
 }
 
-export function Hive({ model, selected, hovered, focused, highlighted, selectedTier, hoveredFrame, reducedMotion, onSelect, onHover, onHoverFrame }: HiveProps) {
+export function Hive({ model, selected, offstage, hovered, focused, highlighted, selectedTier, hoveredFrame, reducedMotion, onSelect, onHover, onHoverFrame }: HiveProps) {
   const { hive, radius, tierHeights, current, position, facing } = model;
   const invalidate = useThree((s) => s.invalidate);
+  const root = useRef<Group>(null);
   const lift = useRef<Group>(null);
   const ring = useRef<Mesh>(null);
   const frameRefs = useRef<(Group | null)[][]>([]);
@@ -80,6 +83,25 @@ export function Hive({ model, selected, hovered, focused, highlighted, selectedT
   const duration = reducedMotion ? 0 : 1;
   // Invalidate on every step and at the end: with reduced motion the canvas renders on demand.
   const tween = { onUpdate: invalidate, onComplete: invalidate, overwrite: 'auto' as const };
+
+  useGSAP(() => {
+    const g = root.current;
+    if (!g) return;
+    // Offstage hives are hidden once they are below the floor, so they cost nothing while another
+    // hive is open (they would still render, including in the transmission pass).
+    if (!offstage) g.visible = true;
+    gsap.to(g.position, {
+      y: offstage ? -(top + 0.6) : 0,
+      duration: 0.9 * duration,
+      delay: offstage ? 0 : 0.25 * duration,
+      ease: 'power3.inOut',
+      ...tween,
+      onComplete: () => {
+        g.visible = !offstage;
+        invalidate();
+      },
+    });
+  }, { dependencies: [offstage, duration, top] });
 
   useGSAP(() => {
     if (!lift.current) return;
@@ -121,7 +143,7 @@ export function Hive({ model, selected, hovered, focused, highlighted, selectedT
 
   const plateWidth = plinthR * 0.9; // a regular hexagon's face is as wide as its radius
   return (
-    <group position={position} rotation-y={facing} name={`hive-${hive.slug}`}>
+    <group ref={root} position={position} rotation-y={facing} name={`hive-${hive.slug}`}>
       <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={0.006} scale={0.7}>
         <ringGeometry args={[plinthR * 1.12, plinthR * 1.2, 6, 1, HEX_TURN]} />
         <meshBasicMaterial color={tokens.accent} transparent opacity={0} toneMapped={false} depthWrite={false} />
@@ -168,6 +190,7 @@ export function Hive({ model, selected, hovered, focused, highlighted, selectedT
                   initial={[0, tier.y + tier.height / 2, framesInZ(tier.frames.length, radius)[i]]}
                   size={frameSize(radius, tier.height)}
                   highlighted={out && hoveredFrame === i}
+                  detailed={out}
                   onPointerOver={(e) => {
                     if (!out) return;
                     e.stopPropagation();

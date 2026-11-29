@@ -39,9 +39,9 @@ export function glassMaterial(type: HiveType, frosted: boolean): MeshPhysicalMat
 export const brushedMetal = new MeshPhysicalMaterial({
   color: '#aeb5bc',
   metalness: 1,
-  roughness: 0.3,
+  roughness: 0.36,
   anisotropy: 0.6,
-  envMapIntensity: 1.1,
+  envMapIntensity: 0.75,
 });
 
 /** Dark anodised metal: nameplates, lattice caps. */
@@ -54,13 +54,27 @@ export const anodised = new MeshPhysicalMaterial({
 });
 
 /** Gallery pedestal: warm, matte, slightly cool grey. */
-export const pedestal = new MeshStandardMaterial({ color: '#d6d3ce', roughness: 0.92, metalness: 0 });
-export const stone = new MeshStandardMaterial({ color: '#bdb8b1', roughness: 0.88, metalness: 0 });
+export const pedestal = new MeshStandardMaterial({ color: '#d9dbdd', roughness: 0.92, metalness: 0 });
+export const stone = new MeshStandardMaterial({ color: '#b9bdc1', roughness: 0.88, metalness: 0 });
 
 /** Comb: soft ceramic wax, neutral (no yellow). */
-export const combWallMaterial = new MeshStandardMaterial({ color: '#f3f0ea', roughness: 0.48, metalness: 0 });
-export const combBackMaterial = new MeshStandardMaterial({ color: '#d9d4cb', roughness: 0.85, metalness: 0, side: DoubleSide });
+export const combWallMaterial = new MeshStandardMaterial({ color: '#f1f0ec', roughness: 0.5, metalness: 0 });
+export const combBackMaterial = new MeshStandardMaterial({ color: '#d5d4cf', roughness: 0.85, metalness: 0, side: DoubleSide });
 
 /** Thin glowing accent (current entries, hover edges). Not tone-mapped so bloom can pick it up. */
 export const accentGlow = new MeshBasicMaterial({ color: new Color(tokens.accent).multiplyScalar(1.6), toneMapped: false });
 export const accentEdge = new MeshBasicMaterial({ color: tokens.accent, toneMapped: true });
+
+/**
+ * Medium tier (phones, weak GPUs): drop the most expensive per-pixel features. Called whenever the
+ * tier changes; materials are shared singletons, so this switches the whole scene at once.
+ */
+export function applyQualityToMaterials(quality: 'high' | 'medium') {
+  const high = quality === 'high';
+  brushedMetal.anisotropy = high ? 0.6 : 0;
+  anodised.clearcoat = high ? 0.4 : 0;
+  for (const m of glassCache.values()) {
+    m.clearcoat = high && m.roughness < 0.2 ? 1 : 0;
+  }
+  for (const m of [brushedMetal, anodised, ...glassCache.values()]) m.needsUpdate = true;
+}

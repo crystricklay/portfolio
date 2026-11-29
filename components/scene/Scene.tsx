@@ -1,6 +1,6 @@
 'use client';
 
-import { AccumulativeShadows, Environment, Lightformer, PerformanceMonitor, RandomizedLight } from '@react-three/drei';
+import { ContactShadows, Environment, Lightformer, PerformanceMonitor } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { apiary, meadow } from '@/lib/content';
@@ -12,6 +12,7 @@ import { CameraRig } from './CameraRig';
 import { Effects } from './Effects';
 import { Hive } from './Hive';
 import { frameSize } from './layout';
+import { applyQualityToMaterials } from './materials';
 import { Meadow } from './Meadow';
 import { SkillLinks } from './SkillLinks';
 
@@ -63,7 +64,8 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
 
   // Full-resolution refraction keeps the glass crisp; the medium tier saves elsewhere (DPR, shadows, bees).
   useEffect(() => {
-    getThree().gl.transmissionResolutionScale = quality === 'high' ? 1 : 0.75;
+    getThree().gl.transmissionResolutionScale = quality === 'high' ? 1 : 0.5;
+    applyQualityToMaterials(quality);
   }, [getThree, quality]);
 
   const selected = apiary.find((h) => h.hive.slug === selectedSlug) ?? null;
@@ -103,16 +105,16 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
   return (
     <>
       <color attach="background" args={[tokens.fog]} />
-      <fog attach="fog" args={[tokens.fog, 24, 58]} />
+      <fog attach="fog" args={[tokens.fog, 22, 50]} />
 
       {/* Gallery lighting from light formers (no HDRI, no CDN). Tall strips draw crisp vertical
           highlights along the bevelled glass edges; a large soft box keeps the tops bright. */}
       <Environment resolution={512} frames={1}>
         <Lightformer form="rect" intensity={1.6} position={[0, 10, 0]} rotation-x={Math.PI / 2} scale={[16, 16, 1]} />
         {[-1, 1].map((side) => (
-          <Lightformer key={side} form="rect" intensity={4} position={[side * 9, 4, 3]} rotation-y={(side * -Math.PI) / 2} scale={[0.7, 10, 1]} />
+          <Lightformer key={side} form="rect" intensity={2.2} position={[side * 9, 4, 3]} rotation-y={(side * -Math.PI) / 2} scale={[0.7, 10, 1]} />
         ))}
-        <Lightformer form="rect" intensity={2.5} position={[0, 4, 11]} scale={[0.6, 10, 1]} />
+        <Lightformer form="rect" intensity={1.4} position={[0, 4, 11]} scale={[0.6, 10, 1]} />
         <Lightformer form="rect" intensity={1.2} position={[0, 4, -11]} rotation-y={Math.PI} scale={[12, 3, 1]} />
         <Lightformer form="ring" intensity={0.5} color={tokens.accent} position={[-6, 6, -8]} scale={4} />
       </Environment>
@@ -122,20 +124,20 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
 
       <mesh rotation-x={-Math.PI / 2} name="ground" receiveShadow>
         <circleGeometry args={[70, 96]} />
-        <meshStandardMaterial color="#d3d8dc" roughness={1} />
+        <meshStandardMaterial color={tokens.fog} roughness={1} />
       </mesh>
-      {/* Soft gallery shadows, accumulated once (static), only from the hives. */}
-      <AccumulativeShadows
-        frames={quality === 'high' ? 80 : 40}
-        temporal={false}
-        alphaTest={0.75}
-        opacity={0.72}
-        scale={36}
-        color="#2b3238"
-        position-y={0.002}
-      >
-        <RandomizedLight amount={8} radius={7} ambient={0.55} intensity={1.2} position={[-4, 10, 6]} bias={0.001} />
-      </AccumulativeShadows>
+      {/* Soft contact shadows that fade out towards their edges (no visible plane border).
+          Rendered once on the medium tier; bees are on another layer and never smear. */}
+      <ContactShadows
+        position-y={0.003}
+        scale={28}
+        blur={2.8}
+        far={2.4}
+        opacity={0.42}
+        color="#3d464e"
+        resolution={quality === 'high' ? 1024 : 512}
+        frames={quality === 'high' ? Infinity : 1}
+      />
 
       <group>
         {apiary.map((model) => {
@@ -145,6 +147,7 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
               key={slug}
               model={model}
               selected={slug === selectedSlug}
+              offstage={!!selectedSlug && slug !== selectedSlug}
               hovered={slug === hoveredSlug}
               focused={slug === focusedSlug}
               highlighted={!!skill && model.hive.skills.includes(skill)}

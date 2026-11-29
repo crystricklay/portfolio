@@ -1,7 +1,8 @@
 'use client';
 
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Object3D, type InstancedMesh } from 'three';
+import { combTileFor } from './combTexture';
 import { combCellGeometry } from './hexGeometry';
 import { CELL_RADIUS, combCells } from './layout';
 import { combBackMaterial, combWallMaterial } from './materials';
@@ -9,40 +10,47 @@ import { combBackMaterial, combWallMaterial } from './materials';
 interface CombProps {
   width: number;
   height: number;
-  /** Depth of the cell walls (toward +Z from the back plate). */
+  /** How far the cell walls stand out of the plate on each side. */
   depth?: number;
-  /** Render both faces (frames are seen from the front and back once lifted). */
-  doubleSided?: boolean;
+  /** Real instanced cells (close-ups) or a textured plate with the same lattice (parked frames). */
+  detailed: boolean;
 }
 
 /**
- * Real comb geometry: a back plate plus instanced hexagonal cell walls of a fixed size, so the
- * pattern never stretches with the frame's aspect ratio.
+ * Real comb geometry: a thin plate plus instanced hexagonal cell walls of a fixed size, so the
+ * pattern never stretches with the frame's aspect ratio. Each wall passes through the plate, so one
+ * instance per cell serves both faces.
  */
-export function Comb({ width, height, depth = 0.018, doubleSided = true }: CombProps) {
-  const front = useRef<InstancedMesh>(null);
-  const back = useRef<InstancedMesh>(null);
+export function Comb({ width, height, depth = 0.016, detailed }: CombProps) {
+  if (!detailed) return <CombPlate width={width} height={height} />;
+  return <CombCells width={width} height={height} depth={depth} />;
+}
+
+function CombPlate({ width, height }: { width: number; height: number }) {
+  const map = useMemo(() => combTileFor(width, height), [width, height]);
+  useEffect(() => () => map.dispose(), [map]);
+  return (
+    <mesh>
+      <boxGeometry args={[width, height, 0.012]} />
+      <meshStandardMaterial map={map} roughness={0.6} />
+    </mesh>
+  );
+}
+
+function CombCells({ width, height, depth }: { width: number; height: number; depth: number }) {
+  const cellsRef = useRef<InstancedMesh>(null);
   const cells = useMemo(() => combCells(width, height), [width, height]);
   const geometry = combCellGeometry();
 
   useLayoutEffect(() => {
     const o = new Object3D();
-    const r = CELL_RADIUS * 1.0;
     cells.forEach(([x, y], i) => {
-      o.position.set(x, y, 0.002);
-      o.rotation.set(0, 0, 0);
-      o.scale.set(r, r, depth);
+      o.position.set(x, y, 0);
+      o.scale.set(CELL_RADIUS, CELL_RADIUS, depth * 2 + 0.006);
       o.updateMatrix();
-      front.current?.setMatrixAt(i, o.matrix);
-      if (back.current) {
-        o.position.set(x, y, -0.002);
-        o.rotation.set(0, Math.PI, 0);
-        o.updateMatrix();
-        back.current.setMatrixAt(i, o.matrix);
-      }
+      cellsRef.current?.setMatrixAt(i, o.matrix);
     });
-    if (front.current) front.current.instanceMatrix.needsUpdate = true;
-    if (back.current) back.current.instanceMatrix.needsUpdate = true;
+    if (cellsRef.current) cellsRef.current.instanceMatrix.needsUpdate = true;
   }, [cells, depth]);
 
   return (
@@ -50,8 +58,7 @@ export function Comb({ width, height, depth = 0.018, doubleSided = true }: CombP
       <mesh material={combBackMaterial}>
         <boxGeometry args={[width, height, 0.006]} />
       </mesh>
-      <instancedMesh ref={front} args={[geometry, combWallMaterial, cells.length]} castShadow={false} />
-      {doubleSided && <instancedMesh ref={back} args={[geometry, combWallMaterial, cells.length]} />}
+      <instancedMesh ref={cellsRef} args={[geometry, combWallMaterial, cells.length]} />
     </group>
   );
 }

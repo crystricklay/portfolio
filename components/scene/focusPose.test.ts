@@ -8,8 +8,8 @@ function project(viewport: { width: number; height: number }, slug: string) {
   const model = apiary.find((h) => h.hive.slug === slug)!;
   const tier = model.hive.tiers.length - 1;
   const frames = { count: model.hive.tiers[tier].frames.length, size: frameSize(model.radius, model.tierHeights[tier]) };
-  const pose = focusPose(model, frames, viewport, 38);
-  const cam = new PerspectiveCamera(38, viewport.width / viewport.height, 0.1, 200);
+  const pose = focusPose(model, frames, viewport, 30);
+  const cam = new PerspectiveCamera(30, viewport.width / viewport.height, 0.1, 200);
   cam.position.copy(pose.position);
   cam.lookAt(pose.target);
   cam.updateMatrixWorld();
