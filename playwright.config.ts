@@ -12,6 +12,10 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}/portfolio/`,
     trace: 'retain-on-failure',
+    // Headless CI renders WebGL on the CPU (SwiftShader). With continuous rendering, parallel workers starve
+    // the main thread and client navigations time out. Reduced motion is a real site mode (on-demand frames);
+    // the animated path is still covered by the intro test, which opts back in.
+    reducedMotion: 'reduce',
   },
   projects: [
     {

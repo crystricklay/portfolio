@@ -39,6 +39,24 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
   const setHoveredSkill = useApiary((s) => s.setHoveredSkill);
   const setActiveSkill = useApiary((s) => s.setActiveSkill);
 
+  // Compile every material up front (in parallel where the driver supports it) and only then flag the
+  // scene as ready. Software renderers can block the main thread for seconds on the first frame otherwise.
+  const setSceneReady = useApiary((s) => s.setSceneReady);
+  useEffect(() => {
+    let cancelled = false;
+    const { gl: renderer, scene, camera } = getThree();
+    renderer
+      .compileAsync(scene, camera)
+      .catch(() => undefined)
+      .then(() => {
+        if (!cancelled) requestAnimationFrame(() => !cancelled && setSceneReady(true));
+      });
+    return () => {
+      cancelled = true;
+      setSceneReady(false);
+    };
+  }, [getThree, setSceneReady]);
+
   // Glass refraction is sampled from a half-resolution buffer on the medium tier.
   useEffect(() => {
     getThree().gl.transmissionResolutionScale = quality === 'high' ? 1 : 0.5;
