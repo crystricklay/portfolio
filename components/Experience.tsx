@@ -39,6 +39,7 @@ export function Experience({ children }: { children: ReactNode }) {
   const setReducedMotion = useApiary((s) => s.setReducedMotion);
   const resetView = useApiary((s) => s.resetView);
   const introDismissed = useApiary((s) => s.introDismissed);
+  const sceneReady = useApiary((s) => s.sceneReady);
   const hiveOpen = hiveSlugFromPath(pathname) !== null;
 
   useEffect(() => {
@@ -54,7 +55,8 @@ export function Experience({ children }: { children: ReactNode }) {
   const use3d = quality === 'high' || quality === 'medium';
 
   return (
-    <div className={styles.shell} data-view={inList ? 'list' : '3d'} data-hive-open={hiveOpen || undefined} data-quality={quality ?? 'pending'}>
+    <div className={styles.shell} data-view={inList ? 'list' : '3d'} data-hive-open={hiveOpen || undefined}
+      data-scene-ready={sceneReady || undefined} data-quality={quality ?? 'pending'}>
       {use3d && (
         <div className={styles.stage} aria-hidden={inList || undefined} hidden={inList}>
           <ApiaryCanvas paused={inList} />

@@ -3,6 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 /** `?quality=medium` pins the 3D tier: SwiftShader would otherwise (correctly) be classified as low. */
 const HOME_3D = './?quality=medium';
 
+/** Waits until the 3D scene has compiled its shaders; before that, software WebGL can block the main thread. */
+async function waitForScene(page: Page) {
+  await expect(page.locator('[data-scene-ready]')).toHaveCount(1, { timeout: 30_000 });
+}
+
 function collectErrors(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -12,19 +17,25 @@ function collectErrors(page: Page) {
   return errors;
 }
 
-test('intro introduces the owner and opens the apiary', async ({ page }) => {
-  const errors = collectErrors(page);
-  await page.goto(HOME_3D);
-  await expect(page.getByRole('heading', { level: 1, name: 'Vladyslav Nenchyn' })).toBeVisible();
-  await expect(page.getByTestId('apiary-canvas').locator('canvas')).toBeVisible();
-  await page.getByRole('button', { name: 'Enter the apiary' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Vladyslav Nenchyn' })).toBeHidden();
-  await expect(page.getByRole('navigation', { name: 'Hives' })).toBeVisible();
-  expect(errors).toEqual([]);
+test.describe('with animations', () => {
+  test.use({ reducedMotion: 'no-preference' });
+
+  test('intro introduces the owner and opens the apiary', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto(HOME_3D);
+    await waitForScene(page);
+    await expect(page.getByRole('heading', { level: 1, name: 'Vladyslav Nenchyn' })).toBeVisible();
+    await expect(page.getByTestId('apiary-canvas').locator('canvas')).toBeVisible();
+    await page.getByRole('button', { name: 'Enter the apiary' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Vladyslav Nenchyn' })).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Hives' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });
 
 test('a hive opens from the keyboard, updates the URL and closes with Escape', async ({ page }) => {
   await page.goto(HOME_3D);
+  await waitForScene(page);
   await page.getByRole('button', { name: 'Enter the apiary' }).click();
 
   const dock = page.getByRole('navigation', { name: 'Hives' });
@@ -58,6 +69,7 @@ test('hive pages are pre-rendered with their content', async ({ request }) => {
 
 test('multi-tier hives switch roles', async ({ page }) => {
   await page.goto('hives/khnure/?quality=medium');
+  await waitForScene(page);
   const panel = page.getByTestId('hive-panel');
   await expect(panel.getByText(/Scrum Master for|Planned and facilitated/)).toBeVisible();
   await panel.getByRole('button', { name: 'B.Sc. Software Engineering' }).click();
@@ -113,6 +125,7 @@ test('unknown hives return the 404 page', async ({ request }) => {
 
 test('Escape in the contact dialog keeps the open hive', async ({ page }) => {
   await page.goto('hives/veni/?quality=medium');
+  await waitForScene(page);
   await expect(page.getByTestId('hive-panel')).toBeVisible();
   await page.getByRole('button', { name: 'Contact' }).click();
   await expect(page.getByRole('dialog', { name: 'Get in touch' })).toBeVisible();
@@ -124,6 +137,7 @@ test('Escape in the contact dialog keeps the open hive', async ({ page }) => {
 
 test('closing a hive returns focus to its dock chip', async ({ page }) => {
   await page.goto(HOME_3D);
+  await waitForScene(page);
   await page.getByRole('button', { name: 'Enter the apiary' }).click();
   await page.getByRole('navigation', { name: 'Hives' }).getByRole('link', { name: /OneReach/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'OneReach.ai' })).toBeFocused();

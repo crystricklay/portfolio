@@ -20,6 +20,8 @@ interface ApiaryState {
   tierBySlug: Record<string, number>;
   hoveredFrame: number | null;
   introDismissed: boolean;
+  /** True once the scene's shaders are compiled and the first frame can render without stalling. */
+  sceneReady: boolean;
   contactOpen: boolean;
 
   setQuality: (quality: Quality, pinned?: boolean) => void;
@@ -32,6 +34,7 @@ interface ApiaryState {
   setTier: (slug: string, index: number) => void;
   setHoveredFrame: (index: number | null) => void;
   dismissIntro: () => void;
+  setSceneReady: (ready: boolean) => void;
   setContactOpen: (open: boolean) => void;
 }
 
@@ -47,6 +50,7 @@ export const useApiary = create<ApiaryState>((set) => ({
   tierBySlug: {},
   hoveredFrame: null,
   introDismissed: false,
+  sceneReady: false,
   contactOpen: false,
 
   setQuality: (quality, pinned) => set((s) => ({ quality, qualityPinned: pinned ?? s.qualityPinned })),
@@ -59,5 +63,6 @@ export const useApiary = create<ApiaryState>((set) => ({
   setTier: (slug, index) => set((s) => ({ tierBySlug: { ...s.tierBySlug, [slug]: index }, hoveredFrame: null })),
   setHoveredFrame: (hoveredFrame) => set({ hoveredFrame }),
   dismissIntro: () => set({ introDismissed: true }),
+  setSceneReady: (sceneReady) => set({ sceneReady }),
   setContactOpen: (contactOpen) => set({ contactOpen }),
 }));
