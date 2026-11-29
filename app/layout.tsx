@@ -21,6 +21,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: tokens.bgTop };
 
+const INTRO_SEEN_SCRIPT = `try{if(sessionStorage.getItem('apiary:intro-seen')==='1')document.documentElement.dataset.introSeen='1'}catch(e){}`;
+
 const personJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Person',
@@ -34,7 +36,16 @@ const personJsonLd = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`} style={tokensAsCssVars() as CSSProperties}>
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable}`}
+      style={tokensAsCssVars() as CSSProperties}
+      suppressHydrationWarning
+    >
+      <head>
+        {/* Hide the intro before first paint for visitors who already entered in this session. */}
+        <script dangerouslySetInnerHTML={{ __html: INTRO_SEEN_SCRIPT }} />
+      </head>
       <body>
         {children}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }} />

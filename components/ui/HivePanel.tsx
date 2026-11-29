@@ -32,16 +32,25 @@ export function HivePanel({ hive, prev, next }: HivePanelProps) {
   // A deep link or an opened hive means the visitor is past the intro.
   useEffect(() => dismissIntro(), [dismissIntro]);
 
-  // Move focus to the heading when the hive changes, so keyboard and screen-reader users land in the panel.
+  // Move focus to the heading when the hive opens or changes, so keyboard and screen-reader users land in
+  // the panel; when the panel goes away, hand focus back to this hive's chip in the dock.
   useEffect(() => {
-    if (document.activeElement && document.activeElement !== document.body) {
-      document.getElementById(headingId)?.focus({ preventScroll: true });
-    }
-  }, [headingId]);
+    document.getElementById(headingId)?.focus({ preventScroll: true });
+    const slug = hive.slug;
+    return () => {
+      requestAnimationFrame(() => {
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
+        document.querySelector<HTMLElement>(`[data-hive-chip="${slug}"]`)?.focus({ preventScroll: true });
+      });
+    };
+  }, [headingId, hive.slug]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) router.push(routes.home, { scroll: false });
+      // An open dialog (e.g. Contact) owns Escape; keydown reaches us before the dialog's cancel event.
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+      router.push(routes.home, { scroll: false });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -50,7 +59,8 @@ export function HivePanel({ hive, prev, next }: HivePanelProps) {
   useGSAP(
     () => {
       if (reducedMotion) return;
-      gsap.from(ref.current, { autoAlpha: 0, x: 24, duration: 0.5, ease: 'power3.out' });
+      // Opacity, not autoAlpha: visibility:hidden would make the heading unfocusable during the entrance.
+      gsap.from(ref.current, { opacity: 0, x: 24, duration: 0.5, ease: 'power3.out' });
     },
     { dependencies: [hive.slug], scope: ref },
   );

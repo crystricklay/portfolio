@@ -5,6 +5,7 @@ import { profile } from '@/lib/content';
 import { useApiary } from '@/state/store';
 import styles from './ui.module.css';
 
+/** Keep in sync with INTRO_SEEN_SCRIPT in app/layout.tsx. */
 const SEEN_KEY = 'apiary:intro-seen';
 
 function readSeen(): boolean {
@@ -38,7 +39,7 @@ export function IntroCard() {
   if (dismissed) return null;
 
   return (
-    <section className={`glass-panel ${styles.intro}`} aria-labelledby="intro-title">
+    <section className={`glass-panel ${styles.intro}`} aria-labelledby="intro-title" data-intro>
       <p className={styles.eyebrow}>Welcome to the apiary</p>
       <h1 id="intro-title" className={styles.introName}>
         {profile.name}

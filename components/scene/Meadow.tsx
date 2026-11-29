@@ -1,7 +1,7 @@
 'use client';
 
 import { Html } from '@react-three/drei';
-import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, Object3D, type InstancedMesh } from 'three';
 import type { FlowerModel } from '@/lib/apiary';
@@ -42,6 +42,7 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
   const dummy = useMemo(() => new Object3D(), []);
   const color = useMemo(() => new Color(), []);
   const petalGlass = glassMaterial('project');
+  const invalidate = useThree((s) => s.invalidate);
 
   const write = (time: number) => {
     flowers.forEach((f, i) => {
@@ -83,8 +84,10 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
       centers.current!.setColorAt(i, color.set(on ? tokens.accent : CENTER_TONES[f.skill.category]).multiplyScalar(on ? 2.2 : 1));
     });
     centers.current!.instanceColor!.needsUpdate = true;
+    invalidate();
+    // `write` is a plain render-scoped helper; its inputs are listed here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flowers, lit, hoveredSkill]);
+  }, [flowers, lit, hoveredSkill, animate, invalidate]);
 
   useFrame(({ clock }) => {
     if (animate) write(clock.elapsedTime);

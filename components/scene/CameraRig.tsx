@@ -19,12 +19,15 @@ interface CameraRigProps {
   /** Changes when the visitor asks to reset the view. */
   resetSignal: number;
   reducedMotion: boolean;
+  /** False while the canvas is paused (list view): no keyboard orbiting. */
+  enabled: boolean;
 }
 
-export function CameraRig({ selected, frameCount, introActive, resetSignal, reducedMotion }: CameraRigProps) {
+export function CameraRig({ selected, frameCount, introActive, resetSignal, reducedMotion, enabled }: CameraRigProps) {
   const controls = useRef<CameraControls>(null);
-  const size = useThree((s) => s.size);
-  const fov = useThree((s) => ('fov' in s.camera ? s.camera.fov : 38));
+  const getThree = useThree((s) => s.get);
+  // Re-frame an open hive on resize; the overview pose ignores resizes so the visitor's orbit is kept.
+  const sizeKey = useThree((s) => (selected ? `${s.size.width}x${s.size.height}` : 'any'));
   const first = useRef(true);
 
   useEffect(() => {
@@ -43,17 +46,21 @@ export function CameraRig({ selected, frameCount, introActive, resetSignal, redu
     if (!c) return;
     const animate = !reducedMotion && !first.current;
     first.current = false;
+    const { size, camera } = getThree();
+    const fov = 'fov' in camera ? camera.fov : 38;
     const pose = selected ? focusPose(selected, frameCount, size, fov) : introActive ? ENTRANCE : OVERVIEW;
     void c.setLookAt(pose.position.x, pose.position.y, pose.position.z, pose.target.x, pose.target.y, pose.target.z, animate);
-  }, [selected, frameCount, introActive, resetSignal, reducedMotion, size, fov]);
+  }, [selected, frameCount, introActive, resetSignal, reducedMotion, sizeKey, getThree]);
 
-  // Arrow keys orbit when focus is not in a form control or an open dialog.
+  // Arrow keys orbit only when nothing else has focus (body or the canvas itself), so lists, panels,
+  // dock links and buttons keep their native arrow-key behaviour.
   useEffect(() => {
+    if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
       const c = controls.current;
       const el = document.activeElement;
-      if (!c || e.altKey || e.metaKey || e.ctrlKey) return;
-      if (el && el.closest('input, textarea, select, dialog[open]')) return;
+      if (!c || e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
+      if (el && el !== document.body && el !== getThree().gl.domElement) return;
       const step = 0.18;
       const moves: Record<string, [number, number]> = {
         ArrowLeft: [-step, 0],
@@ -68,7 +75,7 @@ export function CameraRig({ selected, frameCount, introActive, resetSignal, redu
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [reducedMotion]);
+  }, [reducedMotion, enabled, getThree]);
 
   return <CameraControls ref={controls} makeDefault />;
 }

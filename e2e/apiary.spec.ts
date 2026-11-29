@@ -110,3 +110,38 @@ test('unknown hives return the 404 page', async ({ request }) => {
   expect(res.status()).toBe(404);
   expect(await res.text()).toContain('This cell is empty');
 });
+
+test('Escape in the contact dialog keeps the open hive', async ({ page }) => {
+  await page.goto('hives/veni/?quality=medium');
+  await expect(page.getByTestId('hive-panel')).toBeVisible();
+  await page.getByRole('button', { name: 'Contact' }).click();
+  await expect(page.getByRole('dialog', { name: 'Get in touch' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Get in touch' })).toBeHidden();
+  await expect(page).toHaveURL(/\/hives\/veni\/(\?.*)?$/);
+  await expect(page.getByTestId('hive-panel')).toBeVisible();
+});
+
+test('closing a hive returns focus to its dock chip', async ({ page }) => {
+  await page.goto(HOME_3D);
+  await page.getByRole('button', { name: 'Enter the apiary' }).click();
+  await page.getByRole('navigation', { name: 'Hives' }).getByRole('link', { name: /OneReach/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'OneReach.ai' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/portfolio\/$/);
+  await expect(page.getByRole('navigation', { name: 'Hives' }).getByRole('link', { name: /OneReach/ })).toBeFocused();
+});
+
+test('arrow keys scroll the list view instead of orbiting the camera', async ({ page }) => {
+  await page.goto('list/?quality=medium');
+  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+});
+
+test('returning visitors skip the intro without a flash', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('apiary:intro-seen', '1'));
+  await page.goto(HOME_3D);
+  await expect(page.locator('[data-intro]')).toBeHidden();
+});

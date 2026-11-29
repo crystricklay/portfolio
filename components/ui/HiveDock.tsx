@@ -31,7 +31,10 @@ export function HiveDock() {
               onFocus={() => setFocused(h.slug)}
               onBlur={() => setFocused(null)}
               onMouseEnter={() => setHovered(h.slug)}
-              onMouseLeave={() => setHovered(null)}
+              onMouseLeave={() => {
+                if (useApiary.getState().hoveredSlug === h.slug) setHovered(null);
+              }}
+              data-hive-chip={h.slug}
             >
               <span className={styles.dockMono} aria-hidden="true">
                 {monogramFor(h)}

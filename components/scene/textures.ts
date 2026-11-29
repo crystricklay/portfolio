@@ -58,14 +58,23 @@ export function getMonogramTexture(text: string): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!;
-  const family = getComputedStyle(document.body).fontFamily || 'sans-serif';
   const fontSize = text.length > 2 ? 92 : 120;
-  ctx.font = `600 ${fontSize}px ${family}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText(text, size / 2, size / 2 + 6);
+  const draw = () => {
+    const family = getComputedStyle(document.body).fontFamily || 'sans-serif';
+    ctx.clearRect(0, 0, size, size);
+    ctx.font = `600 ${fontSize}px ${family}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, size / 2, size / 2 + 6);
+  };
+  draw();
   const texture = new CanvasTexture(canvas);
+  // The web font may still be loading on first use: redraw once it is ready.
+  void document.fonts.ready.then(() => {
+    draw();
+    texture.needsUpdate = true;
+  });
   monograms.set(text, texture);
   return texture;
 }

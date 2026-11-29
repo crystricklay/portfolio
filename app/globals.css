@@ -74,3 +74,8 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Set by an inline script in the root layout before first paint (see IntroCard). */
+html[data-intro-seen] [data-intro] {
+  display: none;
+}
