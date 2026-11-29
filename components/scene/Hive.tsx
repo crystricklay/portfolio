@@ -73,7 +73,7 @@ export function Hive({ model, selected, hovered, focused, highlighted, dimmed, s
 
   const duration = reducedMotion ? 0 : 1;
   // Invalidate on every step and at the end: with reduced motion the canvas renders on demand and tweens are instant.
-  const tweenDefaults = { onUpdate: invalidate, onComplete: invalidate };
+  const tweenDefaults = { onUpdate: invalidate, onComplete: invalidate, overwrite: 'auto' as const };
 
   // Hover / focus lift.
   useGSAP(() => {

@@ -19,9 +19,10 @@ interface SceneProps {
   introActive: boolean;
   quality: Exclude<Quality, 'low'>;
   onSelect: (slug: string) => void;
+  paused: boolean;
 }
 
-export function Scene({ selectedSlug, introActive, quality, onSelect }: SceneProps) {
+export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: SceneProps) {
   const getThree = useThree((s) => s.get);
   const reducedMotion = useApiary((s) => s.reducedMotion);
   const pinned = useApiary((s) => s.qualityPinned);
@@ -139,6 +140,7 @@ export function Scene({ selectedSlug, introActive, quality, onSelect }: ScenePro
         introActive={introActive}
         resetSignal={resetSignal}
         reducedMotion={reducedMotion}
+        enabled={!paused}
       />
 
       {quality === 'high' && <Effects />}

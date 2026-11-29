@@ -25,8 +25,8 @@ export function ContactDialog() {
       aria-labelledby="contact-title"
       onClose={() => setOpen(false)}
       onCancel={(e) => {
-        // Keep Escape from also closing an open hive panel underneath.
-        e.nativeEvent.preventDefault();
+        // Let React state drive closing; the hive panel ignores Escape while a dialog is open.
+        e.preventDefault();
         setOpen(false);
       }}
       onClick={(e) => {
