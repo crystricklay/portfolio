@@ -2,6 +2,7 @@ import type { Hive } from '@/content/types';
 import { BUILD_MONTH, HIVE_TYPE_LABEL, getSkill } from '@/lib/content';
 import { formatDuration, formatPeriod, monthsBetween } from '@/lib/dates';
 import { hiveEnd, hiveMonths, hiveStart, monogramFor } from '@/lib/hiveMetrics';
+import { LogoMark } from './LogoMark';
 import styles from './ui.module.css';
 
 interface HiveDetailProps {
@@ -26,7 +27,7 @@ export function HiveDetail({ hive, headingLevel = 2, headingId, selectedTier, on
     <article className={styles.detail}>
       <header className={styles.detailHeader}>
         <span className={styles.monogram} aria-hidden="true">
-          {monogramFor(hive)}
+          {hive.logo ? <LogoMark src={hive.logo} /> : monogramFor(hive)}
         </span>
         <div>
           <p className={styles.eyebrow}>
@@ -81,9 +82,15 @@ export function HiveDetail({ hive, headingLevel = 2, headingId, selectedTier, on
       ))}
 
       <ul className={styles.tags} aria-label="Skills">
-        {hive.skills.map((id) => (
-          <li key={id}>{getSkill(id)?.name ?? id}</li>
-        ))}
+        {hive.skills.map((id) => {
+          const skill = getSkill(id);
+          return (
+            <li key={id}>
+              {skill?.icon && <LogoMark src={skill.icon} className={styles.tagIcon} />}
+              {skill?.name ?? id}
+            </li>
+          );
+        })}
       </ul>
 
       {hive.links && hive.links.length > 0 && (

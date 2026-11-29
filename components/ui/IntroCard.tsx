@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { withBase } from '@/lib/config';
 import { profile } from '@/lib/content';
 import { useApiary } from '@/state/store';
 import styles from './ui.module.css';
@@ -40,10 +41,18 @@ export function IntroCard() {
 
   return (
     <section className={`glass-panel ${styles.intro}`} aria-labelledby="intro-title" data-intro>
-      <p className={styles.eyebrow}>Welcome to the apiary</p>
-      <h1 id="intro-title" className={styles.introName}>
-        {profile.name}
-      </h1>
+      <div className={styles.introHead}>
+        {profile.photo && (
+          // eslint-disable-next-line @next/next/no-img-element -- static export, image is pre-sized and tiny
+          <img className={styles.avatar} src={withBase(profile.photo)} alt={profile.name} width={88} height={88} />
+        )}
+        <div>
+          <p className={styles.eyebrow}>Welcome to the apiary</p>
+          <h1 id="intro-title" className={styles.introName}>
+            {profile.name}
+          </h1>
+        </div>
+      </div>
       <p className={styles.introRole}>
         {profile.role} · {profile.location}
       </p>

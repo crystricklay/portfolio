@@ -50,6 +50,8 @@ export interface Skill {
   id: string;
   name: string;
   category: SkillCategory;
+  /** Monochrome SVG under /public (e.g. '/icons/git.svg'). */
+  icon?: string;
 }
 
 export interface SocialLink {
@@ -62,6 +64,8 @@ export interface Profile {
   name: string;
   role: string;
   location: string;
+  /** Square portrait under /public, metadata stripped. */
+  photo?: string;
   bio: string;
   email: string;
   socials: SocialLink[];

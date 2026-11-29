@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import type { SkillCategory } from '@/content/types';
 import { hives, profile, skills } from '@/lib/content';
+import { withBase } from '@/lib/config';
 import { formatYearMonth } from '@/lib/dates';
 import { routes } from '@/lib/routes';
 import { HiveDetail } from './HiveDetail';
 import { ContactLinks } from './ContactLinks';
+import { LogoMark } from './LogoMark';
 import styles from './ui.module.css';
 
 const CATEGORY_LABEL: Record<SkillCategory, string> = {
@@ -23,9 +25,15 @@ export function ListView({ notice }: { notice?: React.ReactNode }) {
     <div className={styles.list}>
       {notice}
       <section className={styles.listIntro} aria-labelledby="list-about">
-        <h2 id="list-about" className={styles.listName}>
-          {profile.name}
-        </h2>
+        <div className={styles.introHead}>
+          {profile.photo && (
+            // eslint-disable-next-line @next/next/no-img-element -- static export, image is pre-sized and tiny
+            <img className={styles.avatar} src={withBase(profile.photo)} alt={profile.name} width={88} height={88} />
+          )}
+          <h2 id="list-about" className={styles.listName}>
+            {profile.name}
+          </h2>
+        </div>
         <p className={styles.listRole}>
           {profile.role} · {profile.location}
         </p>
@@ -61,7 +69,10 @@ export function ListView({ notice }: { notice?: React.ReactNode }) {
                 {skills
                   .filter((s) => s.category === c)
                   .map((s) => (
-                    <li key={s.id}>{s.name}</li>
+                    <li key={s.id}>
+                      {s.icon && <LogoMark src={s.icon} className={styles.tagIcon} />}
+                      {s.name}
+                    </li>
                   ))}
               </ul>
             </div>

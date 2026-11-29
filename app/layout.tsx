@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import type { CSSProperties } from 'react';
-import { SITE_URL } from '@/lib/config';
+import { SITE_URL, absoluteUrl } from '@/lib/config';
 import { profile } from '@/lib/content';
 import { tokens, tokensAsCssVars } from '@/lib/tokens';
 import './globals.css';
@@ -29,6 +29,7 @@ const personJsonLd = {
   name: profile.name,
   jobTitle: profile.role,
   url: SITE_URL,
+  image: profile.photo ? absoluteUrl(profile.photo) : undefined,
   email: `mailto:${profile.email}`,
   address: { '@type': 'PostalAddress', addressCountry: profile.location },
   sameAs: profile.socials.flatMap((s) => (s.href ? [s.href] : [])),
