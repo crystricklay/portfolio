@@ -2,22 +2,26 @@
 
 import { useGSAP } from '@gsap/react';
 import { Html } from '@react-three/drei';
-import { useThree, type ThreeEvent } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import gsap from 'gsap';
-import { useMemo, useRef } from 'react';
+import { Suspense, useMemo, useRef } from 'react';
 import type { Group, Mesh } from 'three';
-import { HIVE_TYPE_LABEL } from '@/lib/content';
 import type { HiveModel } from '@/lib/apiary';
+import { withBase } from '@/lib/config';
+import { HIVE_TYPE_LABEL } from '@/lib/content';
 import { formatPeriod } from '@/lib/dates';
-import { hiveEnd, hiveStart, monogramFor } from '@/lib/hiveMetrics';
+import { hiveEnd, hiveStart } from '@/lib/hiveMetrics';
 import { tokens } from '@/lib/tokens';
-import { glassMaterial, metalMaterial, stoneMaterial } from './materials';
-import { getHoneycombTexture, getMonogramTexture } from './textures';
+import { Frame } from './Frame';
+import { hexPrism } from './hexGeometry';
+import { COS30, PLINTH_HEIGHT, frameLiftPose, frameSize, framesInZ, hiveTop } from './layout';
+import { Logo } from './Logo';
+import { accentGlow, anodised, brushedMetal, glassMaterial, pedestal, stone } from './materials';
+import { Nameplate } from './Nameplate';
 import styles from './scene.module.css';
 
-const HEX_TURN = Math.PI / 6; // turns a 6-segment cylinder so a flat face points to +Z
-const COS30 = Math.cos(Math.PI / 6);
-const BAND = 0.035;
+const HEX_TURN = Math.PI / 6; // turns three's 6-segment cylinders to match hexPrism (vertices on ±X)
+const BAND = 0.018;
 
 export interface HiveState {
   selected: boolean;
@@ -25,8 +29,6 @@ export interface HiveState {
   focused: boolean;
   /** Linked to the active skill. */
   highlighted: boolean;
-  /** Another skill is active and this hive does not use it. */
-  dimmed: boolean;
   selectedTier: number;
   hoveredFrame: number | null;
 }
@@ -39,98 +41,100 @@ interface HiveProps extends HiveState {
   onHoverFrame: (index: number | null) => void;
 }
 
-/** Frame layout when pulled out: fanned to the hive's right (+X) like a row of cards. */
-export function frameFanOffset(model: HiveModel, frameWidth: number, i: number): [number, number] {
-  return [model.radius + 0.35 + frameWidth / 2 + i * frameWidth * 0.66, 0.12 + i * 0.05];
+interface TierLayout {
+  index: number;
+  /** Bottom of the tier (the metal band sits here). */
+  y: number;
+  height: number;
+  frost: number;
+  frames: string[];
 }
 
-export function Hive({ model, selected, hovered, focused, highlighted, dimmed, selectedTier, hoveredFrame, reducedMotion, onSelect, onHover, onHoverFrame }: HiveProps) {
+function yearSpan(model: HiveModel) {
+  const start = hiveStart(model.hive).slice(0, 4);
+  const end = hiveEnd(model.hive)?.slice(0, 4);
+  return end ? (end === start ? start : `${start} – ${end}`) : `${start} – now`;
+}
+
+export function Hive({ model, selected, hovered, focused, highlighted, selectedTier, hoveredFrame, reducedMotion, onSelect, onHover, onHoverFrame }: HiveProps) {
   const { hive, radius, tierHeights, current, position, facing } = model;
   const invalidate = useThree((s) => s.invalidate);
-  const root = useRef<Group>(null);
   const lift = useRef<Group>(null);
   const ring = useRef<Mesh>(null);
-  const frameRefs = useRef<(Mesh | null)[][]>([]);
+  const frameRefs = useRef<(Group | null)[][]>([]);
 
-  const honeycomb = useMemo(() => getHoneycombTexture(), []);
-  const monogram = useMemo(() => getMonogramTexture(monogramFor(hive)), [hive]);
-  const glass = glassMaterial(hive.type);
-  const plinth = hive.type === 'university' ? { r: radius * 1.14, h: 0.22, mat: stoneMaterial } : { r: radius * 1.06, h: 0.1, mat: metalMaterial };
-  const frameWidth = 2 * radius * COS30 * 0.8;
-
-  // Stack tiers on the plinth.
-  const tiers = useMemo(
+  const plinthR = radius * 1.16;
+  const tiers = useMemo<TierLayout[]>(
     () =>
       tierHeights.map((h, i) => ({
         index: i,
-        y: plinth.h + tierHeights.slice(0, i).reduce((a, b) => a + b, 0),
-        h,
+        y: PLINTH_HEIGHT + tierHeights.slice(0, i).reduce((a, b) => a + b, 0),
+        height: h,
+        frost: Math.min(0.16, (h - BAND) * 0.16),
         frames: hive.tiers[i].frames,
       })),
-    [tierHeights, hive.tiers, plinth.h],
+    [tierHeights, hive.tiers],
   );
-  const top = tiers[tiers.length - 1].y + tiers[tiers.length - 1].h;
+  const top = hiveTop(tierHeights);
 
   const duration = reducedMotion ? 0 : 1;
-  // Invalidate on every step and at the end: with reduced motion the canvas renders on demand and tweens are instant.
-  const tweenDefaults = { onUpdate: invalidate, onComplete: invalidate, overwrite: 'auto' as const };
+  // Invalidate on every step and at the end: with reduced motion the canvas renders on demand.
+  const tween = { onUpdate: invalidate, onComplete: invalidate, overwrite: 'auto' as const };
 
-  // Hover / focus lift.
   useGSAP(() => {
     if (!lift.current) return;
-    gsap.to(lift.current.position, { y: hovered || focused ? 0.14 : 0, duration: 0.45 * duration, ease: 'power3.out', ...tweenDefaults });
-  }, { dependencies: [hovered, focused, duration] });
+    gsap.to(lift.current.position, { y: (hovered || focused) && !selected ? 0.1 : 0, duration: 0.45 * duration, ease: 'power3.out', ...tween });
+  }, { dependencies: [hovered, focused, selected, duration] });
 
-  // Ground ring: selection, focus and skill highlight.
   useGSAP(() => {
     if (!ring.current) return;
     const on = selected || focused || hovered || highlighted;
-    gsap.to(ring.current.scale, { x: on ? 1 : 0.6, y: on ? 1 : 0.6, z: on ? 1 : 0.6, duration: 0.4 * duration, ease: 'power2.out', ...tweenDefaults });
-    gsap.to(ring.current.material, { opacity: on ? (selected ? 1 : 0.65) : 0, duration: 0.3 * duration, ...tweenDefaults });
+    gsap.to(ring.current.scale, { x: on ? 1 : 0.7, y: on ? 1 : 0.7, z: on ? 1 : 0.7, duration: 0.4 * duration, ease: 'power2.out', ...tween });
+    gsap.to(ring.current.material, { opacity: on ? (selected ? 0.95 : 0.6) : 0, duration: 0.3 * duration, ...tween });
   }, { dependencies: [selected, focused, hovered, highlighted, duration] });
 
-  // Pull the selected tier's frames out of the hive; push everything else back in.
+  // Frames: lift straight up out of the hive top, then spread into a shallow arc of cards.
   useGSAP(() => {
     tiers.forEach((tier) => {
+      const size = frameSize(radius, tier.height);
+      const parkedZ = framesInZ(tier.frames.length, radius);
       const out = selected && tier.index === selectedTier;
       tier.frames.forEach((_, i) => {
-        const mesh = frameRefs.current[tier.index]?.[i];
-        if (!mesh) return;
-        const inZ = framesInZ(tier.frames.length, radius)[i];
-        const [fx, fz] = frameFanOffset(model, frameWidth, i);
-        const lifted = out && hoveredFrame === i ? 0.12 : 0;
-        gsap.to(mesh.position, {
-          x: out ? fx : 0,
-          y: tier.y + tier.h / 2 + lifted,
-          z: out ? fz : inZ,
-          duration: 0.8 * duration,
-          delay: out ? i * 0.06 * duration : 0,
-          ease: 'power3.inOut',
-          ...tweenDefaults,
-        });
+        const g = frameRefs.current[tier.index]?.[i];
+        if (!g) return;
+        const parkedY = tier.y + tier.height / 2;
+        const pose = frameLiftPose(i, tier.frames.length, size, top);
+        const hoverLift = out && hoveredFrame === i ? 0.07 : 0;
+        const tl = gsap.timeline({ defaults: { ease: 'power3.inOut', ...tween } });
+        if (out) {
+          tl.to(g.position, { x: 0, z: parkedZ[i], y: pose.y, duration: 0.55 * duration, delay: i * 0.05 * duration })
+            .to(g.position, { x: pose.x, z: pose.z, y: pose.y + hoverLift, duration: 0.5 * duration })
+            .to(g.rotation, { y: pose.rotY, duration: 0.5 * duration }, '<');
+        } else {
+          tl.to(g.rotation, { y: 0, duration: 0.35 * duration })
+            .to(g.position, { x: 0, z: parkedZ[i], duration: 0.35 * duration }, '<')
+            .to(g.position, { y: parkedY, duration: 0.5 * duration });
+        }
       });
     });
   }, { dependencies: [selected, selectedTier, hoveredFrame, duration] });
 
-  const stop = (e: ThreeEvent<PointerEvent | MouseEvent>) => e.stopPropagation();
-  const combColor = dimmed ? '#9ea7af' : tokens.comb;
-
+  const plateWidth = plinthR * 0.9; // a regular hexagon's face is as wide as its radius
   return (
-    <group ref={root} position={position} rotation-y={facing} name={`hive-${hive.slug}`}>
-      {/* Ground ring */}
-      <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={0.012} scale={0.6}>
-        <ringGeometry args={[radius * 1.28, radius * 1.4, 6, 1, HEX_TURN]} />
+    <group position={position} rotation-y={facing} name={`hive-${hive.slug}`}>
+      <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={0.006} scale={0.7}>
+        <ringGeometry args={[plinthR * 1.12, plinthR * 1.2, 6, 1, HEX_TURN]} />
         <meshBasicMaterial color={tokens.accent} transparent opacity={0} toneMapped={false} depthWrite={false} />
       </mesh>
 
       <group
         ref={lift}
         onClick={(e) => {
-          stop(e);
+          e.stopPropagation();
           onSelect(hive.slug);
         }}
         onPointerOver={(e) => {
-          stop(e);
+          e.stopPropagation();
           onHover(hive.slug);
           document.body.style.cursor = 'pointer';
         }}
@@ -139,66 +143,57 @@ export function Hive({ model, selected, hovered, focused, highlighted, dimmed, s
           document.body.style.cursor = '';
         }}
       >
-        {/* Plinth */}
-        <mesh position-y={plinth.h / 2} rotation-y={HEX_TURN} material={plinth.mat} castShadow>
-          <cylinderGeometry args={[plinth.r, plinth.r * 1.02, plinth.h, 6]} />
-        </mesh>
+        {/* Gallery pedestal with the nameplate on its front face */}
+        <mesh geometry={hexPrism(plinthR, PLINTH_HEIGHT, 0.03)} material={hive.type === 'university' ? stone : pedestal} castShadow receiveShadow />
+        <group position={[0, PLINTH_HEIGHT * 0.5, plinthR * COS30 + 0.004]}>
+          <Nameplate title={hive.shortName ?? hive.name} meta={yearSpan(model)} width={plateWidth} height={PLINTH_HEIGHT * 0.7} />
+        </group>
 
-        {tiers.map((tier) => (
-          <group key={tier.index}>
-            {/* Metal band between tiers */}
-            <mesh position-y={tier.y + BAND / 2} rotation-y={HEX_TURN} material={metalMaterial}>
-              <cylinderGeometry args={[radius * 1.025, radius * 1.025, BAND, 6]} />
-            </mesh>
-            {/* Frosted glass body */}
-            <mesh position-y={tier.y + BAND + (tier.h - BAND) / 2} rotation-y={HEX_TURN} material={glass}>
-              <cylinderGeometry args={[radius, radius, tier.h - BAND - 0.01, 6]} />
-            </mesh>
-            {/* Comb frames (opaque, visible through the glass) */}
-            {tier.frames.map((frame, i) => (
-              <mesh
-                key={frame}
-                ref={(m) => {
-                  (frameRefs.current[tier.index] ??= [])[i] = m;
-                }}
-                position={[0, tier.y + tier.h / 2, framesInZ(tier.frames.length, radius)[i]]}
-                onPointerOver={(e) => {
-                  if (!selected || tier.index !== selectedTier) return;
-                  stop(e);
-                  onHoverFrame(i);
-                }}
-                onPointerOut={() => {
-                  if (selected && tier.index === selectedTier) onHoverFrame(null);
-                }}
-              >
-                <boxGeometry args={[frameWidth, Math.max(0.2, tier.h * 0.72), 0.028]} />
-                <meshStandardMaterial
-                  color={combColor}
-                  map={honeycomb}
-                  bumpMap={honeycomb}
-                  bumpScale={1.5}
-                  roughness={0.55}
-                  emissive={tokens.accent}
-                  emissiveIntensity={selected && tier.index === selectedTier && hoveredFrame === i ? 1.6 : current ? 0.22 : 0}
-                  toneMapped={!(selected && hoveredFrame === i)}
+        {tiers.map((tier) => {
+          const g0 = tier.y + BAND;
+          const clearH = tier.height - BAND - 2 * tier.frost;
+          const out = selected && tier.index === selectedTier;
+          return (
+            <group key={tier.index}>
+              <mesh position-y={tier.y} geometry={hexPrism(radius * 1.02, BAND, 0.006)} material={brushedMetal} />
+              <mesh position-y={g0} geometry={hexPrism(radius, tier.frost, 0.012)} material={glassMaterial(hive.type, true)} />
+              <mesh position-y={g0 + tier.frost} geometry={hexPrism(radius, clearH, 0.02)} material={glassMaterial(hive.type, false)} castShadow />
+              <mesh position-y={g0 + tier.frost + clearH} geometry={hexPrism(radius, tier.frost, 0.012)} material={glassMaterial(hive.type, true)} />
+              {tier.frames.map((frame, i) => (
+                <Frame
+                  key={frame}
+                  ref={(g) => {
+                    (frameRefs.current[tier.index] ??= [])[i] = g;
+                  }}
+                  initial={[0, tier.y + tier.height / 2, framesInZ(tier.frames.length, radius)[i]]}
+                  size={frameSize(radius, tier.height)}
+                  highlighted={out && hoveredFrame === i}
+                  onPointerOver={(e) => {
+                    if (!out) return;
+                    e.stopPropagation();
+                    onHoverFrame(i);
+                  }}
+                  onPointerOut={() => {
+                    if (out) onHoverFrame(null);
+                  }}
                 />
-              </mesh>
-            ))}
-          </group>
-        ))}
+              ))}
+            </group>
+          );
+        })}
 
-        {/* Etched monogram on the front face of the bottom tier */}
-        <mesh position={[0, tiers[0].y + tiers[0].h / 2, radius * COS30 + 0.004]}>
-          <planeGeometry args={[frameWidth * 0.78, frameWidth * 0.78]} />
-          <meshStandardMaterial color="#ffffff" alphaMap={monogram} transparent opacity={dimmed ? 0.25 : 0.85} roughness={1} depthWrite={false} />
-        </mesh>
+        <Cap type={hive.type} radius={radius} y={top} current={current} />
 
-        <Cap type={hive.type} radius={radius} y={top} />
-
-        {current && <pointLight position-y={top * 0.55} color={tokens.accent} intensity={0.7} distance={2.4} decay={2} />}
+        {hive.logo && (
+          <Suspense fallback={null}>
+            <group position-y={top + capHeight(hive.type) + 0.001} rotation-x={-Math.PI / 2}>
+              <Logo url={withBase(hive.logo)} size={radius * 1.05} material={hive.type === 'project' ? brushedMetal : anodised} />
+            </group>
+          </Suspense>
+        )}
 
         {hovered && !selected && (
-          <Html position={[0, top + 0.55, 0]} center className={styles.label} zIndexRange={[3, 0]}>
+          <Html position={[0, top + 0.6, 0]} center className={styles.label} zIndexRange={[3, 0]}>
             <strong>{hive.name}</strong>
             <span>
               {HIVE_TYPE_LABEL[hive.type]} · {formatPeriod(hiveStart(hive), hiveEnd(hive))}
@@ -210,43 +205,37 @@ export function Hive({ model, selected, hovered, focused, highlighted, dimmed, s
   );
 }
 
-function framesInZ(count: number, radius: number): number[] {
-  const span = radius * 1.0;
-  if (count === 1) return [0];
-  return Array.from({ length: count }, (_, i) => -span / 2 + (i * span) / (count - 1));
+function capHeight(type: HiveModel['hive']['type']) {
+  return type === 'university' ? 0.2 : type === 'project' ? 0.03 : 0.07;
 }
 
-function Cap({ type, radius, y }: { type: HiveModel['hive']['type']; radius: number; y: number }) {
+function Cap({ type, radius, y, current }: { type: HiveModel['hive']['type']; radius: number; y: number; current: boolean }) {
+  const glow = current && <mesh position-y={y} geometry={hexPrism(radius * 1.035, 0.012, 0.004)} material={accentGlow} />;
   if (type === 'project') {
-    // Open lattice: a hex rim and a few spokes.
     return (
-      <group position-y={y + 0.03}>
-        <mesh rotation-x={Math.PI / 2} rotation-z={HEX_TURN} material={metalMaterial}>
-          <torusGeometry args={[radius, 0.03, 6, 6]} />
+      <group>
+        {glow}
+        <mesh position-y={y + 0.015} rotation-x={Math.PI / 2} rotation-z={HEX_TURN} material={brushedMetal}>
+          <torusGeometry args={[radius, 0.02, 6, 6]} />
         </mesh>
-        {[0, 1, 2].map((k) => (
-          <mesh key={k} rotation-y={(k * Math.PI) / 3} material={metalMaterial}>
-            <boxGeometry args={[radius * 2 * COS30, 0.025, 0.025]} />
-          </mesh>
-        ))}
       </group>
     );
   }
   if (type === 'university') {
     return (
-      <mesh position-y={y + 0.16} rotation-y={HEX_TURN} material={stoneMaterial} castShadow>
-        <cylinderGeometry args={[radius * 0.55, radius * 1.12, 0.32, 6]} />
-      </mesh>
+      <group>
+        {glow}
+        <mesh position-y={y + 0.012} geometry={hexPrism(radius * 1.06, 0.06, 0.012)} material={stone} castShadow />
+        <mesh position-y={y + 0.072 + 0.065} rotation-y={HEX_TURN} material={stone} castShadow>
+          <cylinderGeometry args={[radius * 0.62, radius, 0.13, 6]} />
+        </mesh>
+      </group>
     );
   }
   return (
-    <group position-y={y}>
-      <mesh position-y={0.045} rotation-y={HEX_TURN} material={metalMaterial} castShadow>
-        <cylinderGeometry args={[radius * 1.06, radius * 1.06, 0.09, 6]} />
-      </mesh>
-      <mesh position-y={0.13} rotation-y={HEX_TURN} material={metalMaterial}>
-        <cylinderGeometry args={[radius * 0.18, radius * 0.22, 0.08, 6]} />
-      </mesh>
+    <group>
+      {glow}
+      <mesh position-y={y + 0.012} geometry={hexPrism(radius * 1.06, 0.058, 0.014)} material={brushedMetal} castShadow />
     </group>
   );
 }

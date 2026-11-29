@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   images: { unoptimized: true },
   reactStrictMode: true,
+  devIndicators: false,
   env: {
     NEXT_PUBLIC_BUILD_MONTH: toYearMonth(new Date()),
   },

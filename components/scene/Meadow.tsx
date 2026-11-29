@@ -3,14 +3,19 @@
 import { Html } from '@react-three/drei';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { Color, Object3D, type InstancedMesh } from 'three';
+import { Color, Object3D, Vector3, type InstancedMesh } from 'three';
 import type { FlowerModel } from '@/lib/apiary';
 import { getHive } from '@/lib/content';
 import { tokens } from '@/lib/tokens';
 import { glassMaterial } from './materials';
 import styles from './scene.module.css';
 
-const PETALS = 6;
+const PETALS = 5;
+/** Flowers closer than NEAR to the camera shrink away, fully gone at NEAR - FADE (keeps close-ups clean). */
+const NEAR = 5;
+const FADE = 1.6;
+/** Overall flower scale relative to the meadow model. */
+const SCALE = 0.78;
 const CENTER_TONES: Record<FlowerModel['skill']['category'], string> = {
   platform: '#5d6872',
   framework: '#76818b',
@@ -41,33 +46,38 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
   const hits = useRef<InstancedMesh>(null);
   const dummy = useMemo(() => new Object3D(), []);
   const color = useMemo(() => new Color(), []);
-  const petalGlass = glassMaterial('project');
+  const petalGlass = glassMaterial('project', false);
   const invalidate = useThree((s) => s.invalidate);
+  const getThree = useThree((s) => s.get);
+  const head = useMemo(() => new Vector3(), []);
 
   const write = (time: number) => {
+    const camera = getThree().camera;
     flowers.forEach((f, i) => {
-      const sway = animate ? Math.sin(time * 0.9 + i * 1.7) * 0.05 : 0;
+      const sway = animate ? Math.sin(time * 0.9 + i * 1.7) * 0.04 : 0;
       const [x, , z] = f.position;
       const headX = x + sway * f.height;
+      const near = Math.min(1, Math.max(0, (camera.position.distanceTo(head.set(x, f.height, z)) - (NEAR - FADE)) / FADE));
+      const k = SCALE * near + 1e-4;
 
       dummy.position.set(x + (sway * f.height) / 2, f.height / 2, z);
       dummy.rotation.set(0, 0, -sway);
-      dummy.scale.set(1, f.height, 1);
+      dummy.scale.set(k, f.height * (near > 0 ? 1 : 1e-4), k);
       dummy.updateMatrix();
       stems.current!.setMatrixAt(i, dummy.matrix);
 
       for (let p = 0; p < PETALS; p++) {
         const a = (p / PETALS) * Math.PI * 2 + i;
-        dummy.position.set(headX + Math.cos(a) * f.size * 0.75, f.height + 0.02, z + Math.sin(a) * f.size * 0.75);
-        dummy.rotation.set(0, -a, 0.18);
-        dummy.scale.set(f.size * 0.95, 1, f.size * 0.5);
+        dummy.position.set(headX + Math.cos(a) * f.size * 0.7 * k, f.height + 0.015, z + Math.sin(a) * f.size * 0.7 * k);
+        dummy.rotation.set(0, -a, 0.22);
+        dummy.scale.set(f.size * 0.8 * k, 1, f.size * 0.36 * k);
         dummy.updateMatrix();
         petals.current!.setMatrixAt(i * PETALS + p, dummy.matrix);
       }
 
       dummy.position.set(headX, f.height + 0.04, z);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(f.size * 0.42);
+      dummy.scale.setScalar(f.size * 0.32 * k);
       dummy.updateMatrix();
       centers.current!.setMatrixAt(i, dummy.matrix);
       dummy.scale.setScalar(Math.max(0.45, f.size * 1.6));
@@ -89,8 +99,9 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flowers, lit, hoveredSkill, animate, invalidate]);
 
+  // Runs every rendered frame: sway (when animated) and the near-camera fade both depend on it.
   useFrame(({ clock }) => {
-    if (animate) write(clock.elapsedTime);
+    write(animate ? clock.elapsedTime : 0);
   });
 
   const hovered = flowers.find((f) => f.skill.id === hoveredSkill);
@@ -99,11 +110,11 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
   return (
     <group name="meadow">
       <instancedMesh ref={stems} args={[undefined, undefined, flowers.length]}>
-        <cylinderGeometry args={[0.012, 0.018, 1, 5]} />
+        <cylinderGeometry args={[0.006, 0.009, 1, 6]} />
         <meshStandardMaterial color="#8d989f" roughness={0.6} />
       </instancedMesh>
       <instancedMesh ref={petals} args={[undefined, petalGlass, flowers.length * PETALS]}>
-        <cylinderGeometry args={[1, 1, 0.025, 6]} />
+        <cylinderGeometry args={[1, 1, 0.01, 18]} />
       </instancedMesh>
       <instancedMesh ref={centers} args={[undefined, undefined, flowers.length]}>
         <icosahedronGeometry args={[1, 1]} />

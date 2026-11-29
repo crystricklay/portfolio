@@ -22,6 +22,10 @@ interface ApiaryState {
   introDismissed: boolean;
   /** True once the scene's shaders are compiled and the first frame can render without stalling. */
   sceneReady: boolean;
+  /** Deterministic screenshot mode (`?shot=1`): frozen motion, instant camera. */
+  shot: boolean;
+  /** Shot mode only: enough frames rendered after compile for a stable image. */
+  shotReady: boolean;
   contactOpen: boolean;
 
   setQuality: (quality: Quality, pinned?: boolean) => void;
@@ -35,6 +39,8 @@ interface ApiaryState {
   setHoveredFrame: (index: number | null) => void;
   dismissIntro: () => void;
   setSceneReady: (ready: boolean) => void;
+  setShot: (shot: boolean) => void;
+  setShotReady: (ready: boolean) => void;
   setContactOpen: (open: boolean) => void;
 }
 
@@ -51,6 +57,8 @@ export const useApiary = create<ApiaryState>((set) => ({
   hoveredFrame: null,
   introDismissed: false,
   sceneReady: false,
+  shot: false,
+  shotReady: false,
   contactOpen: false,
 
   setQuality: (quality, pinned) => set((s) => ({ quality, qualityPinned: pinned ?? s.qualityPinned })),
@@ -64,5 +72,7 @@ export const useApiary = create<ApiaryState>((set) => ({
   setHoveredFrame: (hoveredFrame) => set({ hoveredFrame }),
   dismissIntro: () => set({ introDismissed: true }),
   setSceneReady: (sceneReady) => set({ sceneReady }),
+  setShot: (shot) => set({ shot }),
+  setShotReady: (shotReady) => set({ shotReady }),
   setContactOpen: (contactOpen) => set({ contactOpen }),
 }));

@@ -1,6 +1,7 @@
 'use client';
 
 import { Canvas } from '@react-three/fiber';
+import { AgXToneMapping } from 'three';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect } from 'react';
 import { hiveSlugFromPath, routes } from '@/lib/routes';
@@ -47,7 +48,12 @@ export default function ApiaryCanvas({ paused }: { paused: boolean }) {
       dpr={quality === 'high' ? [1, 2] : [1, 1.5]}
       camera={{ fov: 38, near: 0.1, far: 120, position: [0, 10.5, 19] }}
       gl={{ antialias: quality !== 'high', powerPreference: 'high-performance' }}
-      onCreated={({ camera }) => camera.layers.enable(BEE_LAYER)}
+      shadows
+      onCreated={({ camera, gl }) => {
+        camera.layers.enable(BEE_LAYER);
+        gl.toneMapping = AgXToneMapping;
+        gl.toneMappingExposure = 1.05;
+      }}
       onPointerMissed={() => {
         setActiveSkill(null);
         if (selectedSlug) router.push(routes.home, { scroll: false });

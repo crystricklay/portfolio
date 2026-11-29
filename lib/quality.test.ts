@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { classifyRenderer, downgrade, parseQualityOverride } from './quality';
+import { classifyRenderer, downgrade, parseQualityOverride, parseShotMode } from './quality';
 
 describe('quality', () => {
   it('parses overrides', () => {
     expect(parseQualityOverride('?quality=low')).toBe('low');
     expect(parseQualityOverride('?quality=ultra')).toBeNull();
     expect(parseQualityOverride('')).toBeNull();
+  });
+
+  it('parses shot mode', () => {
+    expect(parseShotMode('?shot=1&quality=high')).toBe(true);
+    expect(parseShotMode('?shot=0')).toBe(false);
+    expect(parseShotMode('')).toBe(false);
   });
 
   it('classifies renderers', () => {

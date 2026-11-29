@@ -8,6 +8,14 @@ export interface QualityDecision {
   pinned: boolean;
 }
 
+/**
+ * `?shot=1` freezes time-based motion (bees, sway, tweens, camera transitions) and exposes
+ * `data-shot-ready`, so screenshots of the scene are deterministic.
+ */
+export function parseShotMode(search: string): boolean {
+  return new URLSearchParams(search).get('shot') === '1';
+}
+
 export function parseQualityOverride(search: string): Quality | null {
   const value = new URLSearchParams(search).get('quality');
   return value && (QUALITIES as readonly string[]).includes(value) ? (value as Quality) : null;

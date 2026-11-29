@@ -4,7 +4,7 @@ import { hiveHeight, hiveMonths, isCurrent, tierHeights } from './hiveMetrics';
 
 /** Distance between neighbouring hive centres. */
 export const HIVE_SPACING = 3.6;
-export const HIVE_RADIUS: Record<Hive['type'], number> = { company: 0.78, university: 0.86, project: 0.52 };
+export const HIVE_RADIUS: Record<Hive['type'], number> = { company: 0.7, university: 0.76, project: 0.5 };
 export const MEADOW = { innerRadius: 8.2, outerRadius: 11.5 } as const;
 
 export interface HiveModel {

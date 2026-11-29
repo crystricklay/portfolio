@@ -28,6 +28,10 @@ export interface Hive {
   location?: string;
   /** 1–3 characters engraved on the hive. Defaults to the initials of `name`. */
   monogram?: string;
+  /** Short name for the 3D nameplate when `name` is too long. */
+  shortName?: string;
+  /** Monochrome SVG logo under /public (e.g. '/logos/veni.svg'), shown as a relief on the cap. */
+  logo?: string;
   summary: string;
   /** At least one, chronological by start. */
   tiers: Tier[];
