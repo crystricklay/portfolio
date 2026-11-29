@@ -37,12 +37,19 @@ export function HivePanel({ hive, prev, next }: HivePanelProps) {
   useEffect(() => {
     document.getElementById(headingId)?.focus({ preventScroll: true });
     const slug = hive.slug;
+    const panel = ref.current;
     return () => {
-      requestAnimationFrame(() => {
-        const active = document.activeElement;
-        if (active && active !== document.body) return;
-        document.querySelector<HTMLElement>(`[data-hive-chip="${slug}"]`)?.focus({ preventScroll: true });
-      });
+      // The closed page may stay mounted but hidden (React Activity) for a moment, so focus can still
+      // sit on its heading here. Restore unless the visitor has already moved focus somewhere visible.
+      const restore = () => {
+        const active = document.activeElement as HTMLElement | null;
+        const lost = !active || active === document.body || panel?.contains(active) || !active.checkVisibility();
+        if (!lost) return;
+        const chip = document.querySelector<HTMLElement>(`[data-hive-chip="${slug}"]`);
+        if (chip?.checkVisibility()) chip.focus({ preventScroll: true });
+      };
+      requestAnimationFrame(restore);
+      setTimeout(restore, 120);
     };
   }, [headingId, hive.slug]);
 
