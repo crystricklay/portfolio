@@ -4,8 +4,10 @@ import type { Hive } from './types';
 export const hives: Hive[] = [
   {
     slug: 'khnure',
+    logo: '/logos/khnure.svg',
     type: 'university',
     name: 'Kharkiv National University of Radio Electronics',
+    shortName: 'KhNURE',
     monogram: 'KN',
     location: 'Kharkiv, Ukraine',
     summary: "Bachelor's degree in Software Engineering, including a university internship as Scrum Master.",
@@ -31,6 +33,7 @@ export const hives: Hive[] = [
   },
   {
     slug: 'onereach',
+    logo: '/logos/onereach.svg',
     type: 'company',
     name: 'OneReach.ai',
     monogram: 'OR',
@@ -54,8 +57,10 @@ export const hives: Hive[] = [
   },
   {
     slug: 'kpi',
+    logo: '/logos/kpi.svg',
     type: 'university',
     name: 'Igor Sikorsky Kyiv Polytechnic Institute',
+    shortName: 'Igor Sikorsky KPI',
     monogram: 'KPI',
     location: 'Kyiv, Ukraine',
     summary: "Master's programme in Computer Science — coursework and exams completed, thesis remaining.",
@@ -70,6 +75,7 @@ export const hives: Hive[] = [
   },
   {
     slug: 'archysoft',
+    logo: '/logos/archysoft.svg',
     type: 'company',
     name: 'Archysoft',
     monogram: 'AS',
@@ -93,8 +99,10 @@ export const hives: Hive[] = [
   },
   {
     slug: 'upwork',
+    logo: '/logos/upwork.svg',
     type: 'company',
     name: 'Freelance (Upwork)',
+    shortName: 'Upwork',
     monogram: 'UP',
     location: 'Remote',
     summary: 'Freelance IT consultant: 9 contracts and about 500 hours in web development, automation and API integrations.',
@@ -116,6 +124,7 @@ export const hives: Hive[] = [
   },
   {
     slug: 'vanylven',
+    logo: '/logos/vanylven.svg',
     type: 'company',
     name: 'Vanylven kommune',
     monogram: 'VK',
@@ -140,6 +149,7 @@ export const hives: Hive[] = [
   },
   {
     slug: 'veni',
+    logo: '/logos/veni.svg',
     type: 'company',
     name: 'Veni',
     monogram: 'VE',

@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
-import { detectQuality } from '@/lib/quality';
+import { detectQuality, parseShotMode } from '@/lib/quality';
 import { hiveSlugFromPath, isListPath } from '@/lib/routes';
 import { useApiary } from '@/state/store';
 import { ContactDialog } from './ui/ContactDialog';
@@ -40,23 +40,27 @@ export function Experience({ children }: { children: ReactNode }) {
   const resetView = useApiary((s) => s.resetView);
   const introDismissed = useApiary((s) => s.introDismissed);
   const sceneReady = useApiary((s) => s.sceneReady);
+  const shotReady = useApiary((s) => s.shotReady);
+  const setShot = useApiary((s) => s.setShot);
   const hiveOpen = hiveSlugFromPath(pathname) !== null;
 
   useEffect(() => {
     const decision = detectQuality(window);
     setQuality(decision.quality, decision.pinned);
+    setShot(parseShotMode(window.location.search));
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     setReducedMotion(mq.matches);
     const onChange = () => setReducedMotion(mq.matches);
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
-  }, [setQuality, setReducedMotion]);
+  }, [setQuality, setReducedMotion, setShot]);
 
   const use3d = quality === 'high' || quality === 'medium';
 
   return (
     <div className={styles.shell} data-view={inList ? 'list' : '3d'} data-hive-open={hiveOpen || undefined}
-      data-scene-ready={sceneReady || undefined} data-quality={quality ?? 'pending'}>
+      data-scene-ready={sceneReady || undefined}
+      data-shot-ready={shotReady || undefined} data-quality={quality ?? 'pending'}>
       {use3d && (
         <div className={styles.stage} aria-hidden={inList || undefined} hidden={inList}>
           <ApiaryCanvas paused={inList} />

@@ -273,3 +273,16 @@ Decided during implementation on 2026-11-29. Each one keeps the intent of the sp
 - **SEO (8).** No `robots.txt`: it would be served at `/portfolio/robots.txt`, which crawlers ignore. The sitemap uses `NEXT_PUBLIC_SITE_URL`, which CI sets from the repository owner. No Open Graph image yet.
 - **Freshness.** "Present" resolves to the build month. The deploy workflow rebuilds monthly.
 - **CV.** The CV link is hidden while `profile.cvPath` is `null`.
+
+### 12.1 Premium scene ("Gallery glass", 2026-11-30)
+
+- **Hives.** Bevelled hex prisms (`ExtrudeGeometry`) on a gallery pedestal. Each tier is a clear glass window between two sandblasted bands, so the "frost" comes from the bands, not a global blur. Caps are brushed metal (companies) or stone (universities). Each hive carries a monochrome logo inlay on the cap and a dark nameplate with crisp MSDF text: drei `Text` with self-hosted Geist (`public/fonts`).
+- **Comb.** Real instanced hex cells at a fixed cell size, used only for frames that are lifted and seen up close. Frames parked inside hives use a texture tile with the exact same lattice period. Both are cheap and neither stretches.
+- **Frames.** When a hive opens, its frames lift vertically out of the hive top and settle into a shallow arc. The other hives sink below the floor and are hidden, which leaves a clean stage and costs nothing to render. They return on close.
+- **Light and camera.**
+  - AgX tone mapping and light-former strips that give the glass edge highlights.
+  - Contact shadows from hives only: bees and flowers sit on `DECOR_LAYER`.
+  - Camera: 30° FOV, the close-up pitched 32° down.
+- **Quality.** The medium tier drops anisotropy and clearcoat and samples transmission at 0.5. On the high tier, the bloom has been guarded against NaN (flat-shaded logo inlays).
+- **Assets.** Logos (companies, universities) and technology icons are normalised by `scripts/normalize-logo.py` into safe `currentColor` SVGs. In 2D they are tinted through CSS masks. The portrait is a metadata-free 480 px WebP.
+- **Screenshots.** `?shot=1` freezes motion and sets `data-shot-ready`; `node scripts/shots.mjs <dir>` captures overview, close-ups and mobile on the real GPU.

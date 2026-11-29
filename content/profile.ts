@@ -4,6 +4,7 @@ export const profile: Profile = {
   name: 'Vladyslav Nenchyn',
   role: 'Software Developer',
   location: 'Norway',
+  photo: '/images/vladyslav.webp',
   // Draft — awaiting the owner's review (SPEC 7.1).
   bio:
     'Software developer with 3+ years of experience across .NET, full-stack web apps, low-code and AI solutions, and IT infrastructure. ' +

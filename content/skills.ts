@@ -14,15 +14,15 @@ export const skills: Skill[] = [
   { id: 'aws-s3', name: 'AWS S3', category: 'platform' },
   // Languages & frameworks
   { id: 'csharp', name: 'C#', category: 'language' },
-  { id: 'dotnet', name: '.NET', category: 'framework' },
-  { id: 'javascript', name: 'JavaScript', category: 'language' },
+  { id: 'dotnet', name: '.NET', category: 'framework', icon: '/icons/dotnet.svg' },
+  { id: 'javascript', name: 'JavaScript', category: 'language', icon: '/icons/javascript.svg' },
   { id: 'sql', name: 'SQL', category: 'language' },
   // Tools
   { id: 'rest-api', name: 'REST APIs', category: 'tool' },
-  { id: 'git', name: 'Git', category: 'tool' },
-  { id: 'stripe', name: 'Stripe', category: 'tool' },
+  { id: 'git', name: 'Git', category: 'tool', icon: '/icons/git.svg' },
+  { id: 'stripe', name: 'Stripe', category: 'tool', icon: '/icons/stripe.svg' },
   { id: 'pureservice', name: 'Pureservice', category: 'tool' },
-  { id: 'cisco-rooms', name: 'Cisco meeting rooms', category: 'tool' },
+  { id: 'cisco-rooms', name: 'Cisco meeting rooms', category: 'tool', icon: '/icons/cisco.svg' },
   // Practices
   { id: 'ai', name: 'Generative AI', category: 'practice' },
   { id: 'conversational-ai', name: 'Conversational AI', category: 'practice' },

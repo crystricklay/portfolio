@@ -2,8 +2,8 @@ import type { Hive } from '@/content/types';
 import { monthIndex, monthsBetween } from './dates';
 
 export const HIVE_HEIGHT = {
-  min: 1.1,
-  max: 4.2,
+  min: 1.2,
+  max: 3.4,
   /** World units per month before clamping. */
   perMonth: 0.075,
   base: 0.6,

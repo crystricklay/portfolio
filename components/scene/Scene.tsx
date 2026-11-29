@@ -1,8 +1,8 @@
 'use client';
 
 import { ContactShadows, Environment, Lightformer, PerformanceMonitor } from '@react-three/drei';
-import { useThree } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
 import { apiary, meadow } from '@/lib/content';
 import { downgrade, type Quality } from '@/lib/quality';
 import { tokens } from '@/lib/tokens';
@@ -11,6 +11,8 @@ import { Bees } from './Bees';
 import { CameraRig } from './CameraRig';
 import { Effects } from './Effects';
 import { Hive } from './Hive';
+import { frameSize } from './layout';
+import { applyQualityToMaterials } from './materials';
 import { Meadow } from './Meadow';
 import { SkillLinks } from './SkillLinks';
 
@@ -24,7 +26,10 @@ interface SceneProps {
 
 export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: SceneProps) {
   const getThree = useThree((s) => s.get);
-  const reducedMotion = useApiary((s) => s.reducedMotion);
+  const prefersReducedMotion = useApiary((s) => s.reducedMotion);
+  const shot = useApiary((s) => s.shot);
+  // Shot mode behaves like reduced motion for tweens and camera, but still renders the bees (frozen).
+  const reducedMotion = prefersReducedMotion || shot;
   const pinned = useApiary((s) => s.qualityPinned);
   const setQuality = useApiary((s) => s.setQuality);
   const hoveredSlug = useApiary((s) => s.hoveredSlug);
@@ -57,9 +62,10 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
     };
   }, [getThree, setSceneReady]);
 
-  // Glass refraction is sampled from a half-resolution buffer on the medium tier.
+  // Full-resolution refraction keeps the glass crisp; the medium tier saves elsewhere (DPR, shadows, bees).
   useEffect(() => {
     getThree().gl.transmissionResolutionScale = quality === 'high' ? 1 : 0.5;
+    applyQualityToMaterials(quality);
   }, [getThree, quality]);
 
   const selected = apiary.find((h) => h.hive.slug === selectedSlug) ?? null;
@@ -87,33 +93,48 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
     return { lit: new Set<string>(), pairs: [] };
   }, [skill, linkHive]);
 
-  const selectedFrames = selected ? selected.hive.tiers[tierOf(selected.hive.slug)].frames.length : 0;
+  const selectedTier = selected ? tierOf(selected.hive.slug) : 0;
+  const frames = useMemo(
+    () =>
+      selected
+        ? { count: selected.hive.tiers[selectedTier].frames.length, size: frameSize(selected.radius, selected.tierHeights[selectedTier]) }
+        : { count: 0, size: { width: 0, height: 0 } },
+    [selected, selectedTier],
+  );
 
   return (
     <>
       <color attach="background" args={[tokens.fog]} />
-      <fog attach="fog" args={[tokens.fog, 22, 52]} />
+      <fog attach="fog" args={[tokens.fog, 22, 50]} />
 
-      {/* Studio lighting built from light formers: no HDRI download, no CDN. */}
-      <Environment resolution={256} frames={1}>
-        <Lightformer form="rect" intensity={2.4} position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={[14, 14, 1]} />
-        <Lightformer form="rect" intensity={1.4} position={[-9, 3, 4]} rotation-y={Math.PI / 2} scale={[10, 3, 1]} />
-        <Lightformer form="rect" intensity={1.1} position={[9, 2, -3]} rotation-y={-Math.PI / 2} scale={[10, 2, 1]} />
-        <Lightformer form="ring" intensity={0.6} color={tokens.accent} position={[0, 4, -10]} scale={6} />
+      {/* Gallery lighting from light formers (no HDRI, no CDN). Tall strips draw crisp vertical
+          highlights along the bevelled glass edges; a large soft box keeps the tops bright. */}
+      <Environment resolution={512} frames={1}>
+        <Lightformer form="rect" intensity={1.6} position={[0, 10, 0]} rotation-x={Math.PI / 2} scale={[16, 16, 1]} />
+        {[-1, 1].map((side) => (
+          <Lightformer key={side} form="rect" intensity={2.2} position={[side * 9, 4, 3]} rotation-y={(side * -Math.PI) / 2} scale={[0.7, 10, 1]} />
+        ))}
+        <Lightformer form="rect" intensity={1.4} position={[0, 4, 11]} scale={[0.6, 10, 1]} />
+        <Lightformer form="rect" intensity={1.2} position={[0, 4, -11]} rotation-y={Math.PI} scale={[12, 3, 1]} />
+        <Lightformer form="ring" intensity={0.5} color={tokens.accent} position={[-6, 6, -8]} scale={4} />
       </Environment>
-      <hemisphereLight args={['#ffffff', tokens.ground, 0.6]} />
-      <directionalLight position={[6, 12, 8]} intensity={1.1} />
+      <hemisphereLight args={['#ffffff', '#c9ccd0', 0.55]} />
+      <directionalLight position={[-4, 9, 6]} intensity={1.15} />
+      <directionalLight position={[6, 3, -8]} intensity={0.6} color="#dfe9f0" />
 
-      <mesh rotation-x={-Math.PI / 2} name="ground">
-        <circleGeometry args={[60, 64]} />
-        <meshStandardMaterial color={tokens.ground} roughness={0.95} />
+      <mesh rotation-x={-Math.PI / 2} name="ground" receiveShadow>
+        <circleGeometry args={[70, 96]} />
+        <meshStandardMaterial color={tokens.fog} roughness={1} />
       </mesh>
+      {/* Soft contact shadows that fade out towards their edges (no visible plane border).
+          Rendered once on the medium tier; bees are on another layer and never smear. */}
       <ContactShadows
-        position-y={0.006}
-        scale={32}
-        blur={2.6}
-        opacity={0.34}
-        far={6}
+        position-y={0.003}
+        scale={28}
+        blur={2.8}
+        far={2.4}
+        opacity={0.42}
+        color="#3d464e"
         resolution={quality === 'high' ? 1024 : 512}
         frames={quality === 'high' ? Infinity : 1}
       />
@@ -126,10 +147,10 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
               key={slug}
               model={model}
               selected={slug === selectedSlug}
+              offstage={!!selectedSlug && slug !== selectedSlug}
               hovered={slug === hoveredSlug}
               focused={slug === focusedSlug}
               highlighted={!!skill && model.hive.skills.includes(skill)}
-              dimmed={!!skill && !model.hive.skills.includes(skill)}
               selectedTier={tierOf(slug)}
               hoveredFrame={slug === selectedSlug ? hoveredFrame : null}
               reducedMotion={reducedMotion}
@@ -150,11 +171,12 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
         onToggleSkill={(id) => setActiveSkill(activeSkill === id ? null : id)}
       />
       <SkillLinks pairs={pairs} animate={!reducedMotion} />
-      {!reducedMotion && <Bees hives={apiary} flowers={meadow} count={quality === 'high' ? 70 : 30} />}
+      {!prefersReducedMotion && <Bees hives={apiary} flowers={meadow} count={quality === 'high' ? 45 : 20} frozenTime={shot ? 3.2 : undefined} />}
+      {shot && <ShotReadySignal />}
 
       <CameraRig
         selected={selected}
-        frameCount={selectedFrames}
+        frames={frames}
         introActive={introActive}
         resetSignal={resetSignal}
         reducedMotion={reducedMotion}
@@ -165,4 +187,17 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
       {!pinned && <PerformanceMonitor onDecline={() => setQuality(downgrade(quality))} />}
     </>
   );
+}
+
+/** Shot mode: flags the image as stable once the scene is compiled and a few dozen frames have rendered. */
+function ShotReadySignal() {
+  const sceneReady = useApiary((s) => s.sceneReady);
+  const setShotReady = useApiary((s) => s.setShotReady);
+  const frames = useRef(0);
+  useFrame(() => {
+    if (!sceneReady || frames.current > 40) return;
+    frames.current += 1;
+    if (frames.current === 40) setShotReady(true);
+  });
+  return null;
 }
