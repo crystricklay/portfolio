@@ -48,12 +48,20 @@ def clean(el: ET.Element, drop: set[str]) -> ET.Element | None:
 def main() -> None:
     src, dst, *rest = sys.argv[1:]
     drop = {c.lower() for c in rest[rest.index("--drop-fill") + 1 :]} if "--drop-fill" in rest else set()
-    root = ET.parse(src).getroot()
+    raw = open(src, "rb").read()
+    # Untrusted input: refuse DTDs outright (no entity expansion of any kind), then parse.
+    if re.search(rb"<!(DOCTYPE|ENTITY)", raw, re.IGNORECASE):
+        sys.exit(f"refusing {src}: contains a DOCTYPE/ENTITY declaration")
+    root = ET.fromstring(raw)
     out = clean(root, drop)
     if out is None:
         sys.exit("not an svg")
-    if not out.get("viewBox") and root.get("width") and root.get("height"):
-        out.set("viewBox", f"0 0 {re.sub('[^0-9.]', '', root.get('width'))} {re.sub('[^0-9.]', '', root.get('height'))}")
+    if not out.get("viewBox"):
+        w = re.fullmatch(r"\s*([0-9.]+)\s*(px)?\s*", root.get("width") or "")
+        h = re.fullmatch(r"\s*([0-9.]+)\s*(px)?\s*", root.get("height") or "")
+        if not (w and h):
+            sys.exit(f"refusing {src}: no viewBox and no absolute width/height")
+        out.set("viewBox", f"0 0 {w.group(1)} {h.group(1)}")
     out.set("fill", "currentColor")
     ET.register_namespace("", SVG_NS)
     ET.ElementTree(out).write(dst, encoding="unicode", xml_declaration=False)

@@ -28,7 +28,7 @@ export function ListView({ notice }: { notice?: React.ReactNode }) {
         <div className={styles.introHead}>
           {profile.photo && (
             // eslint-disable-next-line @next/next/no-img-element -- static export, image is pre-sized and tiny
-            <img className={styles.avatar} src={withBase(profile.photo)} alt={profile.name} width={88} height={88} />
+            <img className={styles.avatar} src={withBase(profile.photo)} alt="" width={88} height={88} />
           )}
           <h2 id="list-about" className={styles.listName}>
             {profile.name}

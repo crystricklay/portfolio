@@ -16,6 +16,12 @@ describe('combCells', () => {
         expect(Math.hypot(cells[a][0] - cells[b][0], cells[a][1] - cells[b][1])).toBeGreaterThan(w - 1e-6);
   });
 
+  it('returns no cells when the rectangle is smaller than one cell', () => {
+    expect(combCells(0.05, 0.05)).toEqual([]);
+    expect(combCells(1, 0.04)).toEqual([]);
+    expect(combCells(0.04, 1)).toEqual([]);
+  });
+
   it('uses a fixed cell size, so larger frames get more cells instead of stretched ones', () => {
     expect(combCells(1.2, 0.8).length).toBeGreaterThan(combCells(0.6, 0.4).length * 3);
   });
@@ -34,7 +40,7 @@ describe('frames', () => {
     const r = 0.7;
     const f = frameSize(r, 1.2);
     const top = 2;
-    for (const n of [1, 4, 5]) {
+    for (const n of [1, 2, 4, 5, 8]) {
       for (let i = 0; i < n; i++) {
         const p = frameLiftPose(i, n, f, top);
         expect(p.y - f.height / 2).toBeGreaterThan(top);
@@ -43,5 +49,10 @@ describe('frames', () => {
       // A neighbour's glass starts at HIVE_SPACING - radius from this hive's centre.
       expect(b.maxX).toBeLessThan(HIVE_SPACING - 0.8);
     }
+  });
+
+  it('has no lifted extent without frames', () => {
+    const b = liftedBounds(0, frameSize(0.7, 1), 0.7, 2);
+    expect(b).toEqual({ minX: -0.7, maxX: 0.7, minY: 0, maxY: 2 });
   });
 });

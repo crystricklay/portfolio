@@ -54,7 +54,7 @@ export const Frame = forwardRef<Group, FrameProps>(function Frame({ size, initia
   const { width: w, height: h } = size;
   return (
     <group ref={ref} position={initial} onPointerOver={onPointerOver} onPointerOut={onPointerOut}>
-      <mesh geometry={frameBorder(w, h)} material={anodised} castShadow />
+      <mesh geometry={frameBorder(w, h)} material={anodised} castShadow dispose={null} />
       <Comb width={w} height={h} detailed={detailed} />
       {highlighted && (
         <mesh position={[0, 0, -DEPTH / 2 - 0.004]} material={accentEdge}>

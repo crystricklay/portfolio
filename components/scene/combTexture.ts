@@ -1,4 +1,4 @@
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
+import { BoxGeometry, CanvasTexture, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
 import { CELL_RADIUS } from './layout';
 
 /**
@@ -49,10 +49,39 @@ export function combTile(): CanvasTexture {
   return tile;
 }
 
-/** A per-size view of the shared tile (clones share the image, only the transform differs). */
+const views = new Map<string, Texture>();
+
+/**
+ * A per-size view of the shared tile, cached for the page lifetime: there are only a handful of
+ * distinct frame sizes and every clone shares the same image, so nothing is worth disposing.
+ * The lattice is shifted so a cell centre sits at the plate centre, like combCells().
+ */
 export function combTileFor(width: number, height: number): Texture {
+  const key = `${width.toFixed(4)}:${height.toFixed(4)}`;
+  const hit = views.get(key);
+  if (hit) return hit;
   const t = combTile().clone();
-  t.repeat.set(width / (Math.sqrt(3) * CELL_RADIUS), height / (3 * CELL_RADIUS));
-  t.needsUpdate = true;
+  const rx = width / (Math.sqrt(3) * CELL_RADIUS);
+  const ry = height / (3 * CELL_RADIUS);
+  t.repeat.set(rx, ry);
+  const frac = (v: number) => v - Math.floor(v);
+  t.offset.set(-frac(0.5 * rx), -frac(0.5 * ry));
+  views.set(key, t);
   return t;
+}
+
+const plates = new Map<string, { geometry: BoxGeometry; material: MeshStandardMaterial }>();
+
+/** Cached plate (geometry + textured material) per frame size, shared and never disposed. */
+export function combPlate(width: number, height: number) {
+  const key = `${width.toFixed(4)}:${height.toFixed(4)}`;
+  let plate = plates.get(key);
+  if (!plate) {
+    plate = {
+      geometry: new BoxGeometry(width, height, 0.012),
+      material: new MeshStandardMaterial({ map: combTileFor(width, height), roughness: 0.6 }),
+    };
+    plates.set(key, plate);
+  }
+  return plate;
 }

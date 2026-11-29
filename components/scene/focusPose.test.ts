@@ -45,3 +45,19 @@ describe('focusPose', () => {
     for (const slug of SLUGS) expect(project({ width: 1440, height: 900 }, slug).distance).toBeGreaterThanOrEqual(5);
   });
 });
+
+describe('focusPose on other viewports', () => {
+  it.each([
+    ['landscape phone', { width: 844, height: 390 }],
+    ['tablet portrait', { width: 768, height: 1024 }],
+    ['small laptop', { width: 1024, height: 640 }],
+  ])('keeps every hive inside the free area on a %s', (_, viewport) => {
+    for (const slug of SLUGS) {
+      for (const p of project(viewport, slug).corners) {
+        expect(p.x).toBeGreaterThan(-1);
+        expect(p.x).toBeLessThan(0.35); // the side panel covers the right of the view
+        expect(Math.abs(p.y)).toBeLessThan(1);
+      }
+    }
+  });
+});

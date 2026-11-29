@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Object3D, type InstancedMesh } from 'three';
-import { combTileFor } from './combTexture';
+import { combPlate } from './combTexture';
 import { combCellGeometry } from './hexGeometry';
 import { CELL_RADIUS, combCells } from './layout';
 import { combBackMaterial, combWallMaterial } from './materials';
@@ -27,14 +27,9 @@ export function Comb({ width, height, depth = 0.016, detailed }: CombProps) {
 }
 
 function CombPlate({ width, height }: { width: number; height: number }) {
-  const map = useMemo(() => combTileFor(width, height), [width, height]);
-  useEffect(() => () => map.dispose(), [map]);
-  return (
-    <mesh>
-      <boxGeometry args={[width, height, 0.012]} />
-      <meshStandardMaterial map={map} roughness={0.6} />
-    </mesh>
-  );
+  const { geometry, material } = combPlate(width, height);
+  // Cached per size and shared by every plate of that size: R3F must not dispose it on unmount.
+  return <mesh geometry={geometry} material={material} dispose={null} />;
 }
 
 function CombCells({ width, height, depth }: { width: number; height: number; depth: number }) {
@@ -55,10 +50,11 @@ function CombCells({ width, height, depth }: { width: number; height: number; de
 
   return (
     <group>
-      <mesh material={combBackMaterial}>
+      <mesh material={combBackMaterial} dispose={null}>
         <boxGeometry args={[width, height, 0.006]} />
       </mesh>
-      <instancedMesh ref={cellsRef} args={[geometry, combWallMaterial, cells.length]} />
+      {/* Shared geometry/material: never let R3F dispose them when a detailed comb unmounts. */}
+      <instancedMesh ref={cellsRef} args={[geometry, combWallMaterial, cells.length]} dispose={null} />
     </group>
   );
 }

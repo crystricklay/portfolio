@@ -44,7 +44,7 @@ export function IntroCard() {
       <div className={styles.introHead}>
         {profile.photo && (
           // eslint-disable-next-line @next/next/no-img-element -- static export, image is pre-sized and tiny
-          <img className={styles.avatar} src={withBase(profile.photo)} alt={profile.name} width={88} height={88} />
+          <img className={styles.avatar} src={withBase(profile.photo)} alt="" width={88} height={88} />
         )}
         <div>
           <p className={styles.eyebrow}>Welcome to the apiary</p>

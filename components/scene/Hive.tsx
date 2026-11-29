@@ -126,11 +126,10 @@ export function Hive({ model, selected, offstage, hovered, focused, highlighted,
         if (!g) return;
         const parkedY = tier.y + tier.height / 2;
         const pose = frameLiftPose(i, tier.frames.length, size, top);
-        const hoverLift = out && hoveredFrame === i ? 0.07 : 0;
         const tl = gsap.timeline({ defaults: { ease: 'power3.inOut', ...tween } });
         if (out) {
           tl.to(g.position, { x: 0, z: parkedZ[i], y: pose.y, duration: 0.55 * duration, delay: i * 0.05 * duration })
-            .to(g.position, { x: pose.x, z: pose.z, y: pose.y + hoverLift, duration: 0.5 * duration })
+            .to(g.position, { x: pose.x, z: pose.z, duration: 0.5 * duration })
             .to(g.rotation, { y: pose.rotY, duration: 0.5 * duration }, '<');
         } else {
           tl.to(g.rotation, { y: 0, duration: 0.35 * duration })
@@ -139,7 +138,21 @@ export function Hive({ model, selected, offstage, hovered, focused, highlighted,
         }
       });
     });
-  }, { dependencies: [selected, selectedTier, hoveredFrame, duration] });
+  }, { dependencies: [selected, selectedTier, duration] });
+
+  // Hover only nudges the hovered frame up; it must not restart the lift timelines above.
+  useGSAP(() => {
+    if (!selected) return;
+    const tier = tiers[selectedTier];
+    if (!tier) return;
+    const size = frameSize(radius, tier.height);
+    tier.frames.forEach((_, i) => {
+      const g = frameRefs.current[tier.index]?.[i];
+      if (!g) return;
+      const pose = frameLiftPose(i, tier.frames.length, size, top);
+      gsap.to(g.position, { y: pose.y + (hoveredFrame === i ? 0.07 : 0), duration: 0.2 * duration, ease: 'power2.out', ...tween });
+    });
+  }, { dependencies: [hoveredFrame] });
 
   const plateWidth = plinthR * 0.9; // a regular hexagon's face is as wide as its radius
   return (
@@ -152,10 +165,13 @@ export function Hive({ model, selected, offstage, hovered, focused, highlighted,
       <group
         ref={lift}
         onClick={(e) => {
+          // three's raycaster ignores `visible`, so hidden offstage hives must not react.
+          if (offstage) return;
           e.stopPropagation();
           onSelect(hive.slug);
         }}
         onPointerOver={(e) => {
+          if (offstage) return;
           e.stopPropagation();
           onHover(hive.slug);
           document.body.style.cursor = 'pointer';
