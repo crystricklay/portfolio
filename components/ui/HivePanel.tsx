@@ -1,0 +1,92 @@
+'use client';
+
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef } from 'react';
+import type { Hive } from '@/content/types';
+import { routes } from '@/lib/routes';
+import { useApiary } from '@/state/store';
+import { HiveDetail } from './HiveDetail';
+import styles from './ui.module.css';
+
+interface HivePanelProps {
+  hive: Hive;
+  prev: Pick<Hive, 'slug' | 'name'> | null;
+  next: Pick<Hive, 'slug' | 'name'> | null;
+}
+
+/** The open hive, rendered as the `/hives/[slug]/` page: a side sheet on desktop, a bottom sheet on mobile. */
+export function HivePanel({ hive, prev, next }: HivePanelProps) {
+  const router = useRouter();
+  const ref = useRef<HTMLElement>(null);
+  const selectedTier = useApiary((s) => s.tierBySlug[hive.slug] ?? hive.tiers.length - 1);
+  const hoveredFrame = useApiary((s) => s.hoveredFrame);
+  const setTier = useApiary((s) => s.setTier);
+  const setHoveredFrame = useApiary((s) => s.setHoveredFrame);
+  const dismissIntro = useApiary((s) => s.dismissIntro);
+  const reducedMotion = useApiary((s) => s.reducedMotion);
+  const headingId = `hive-${hive.slug}-title`;
+
+  // A deep link or an opened hive means the visitor is past the intro.
+  useEffect(() => dismissIntro(), [dismissIntro]);
+
+  // Move focus to the heading when the hive changes, so keyboard and screen-reader users land in the panel.
+  useEffect(() => {
+    if (document.activeElement && document.activeElement !== document.body) {
+      document.getElementById(headingId)?.focus({ preventScroll: true });
+    }
+  }, [headingId]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) router.push(routes.home, { scroll: false });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [router]);
+
+  useGSAP(
+    () => {
+      if (reducedMotion) return;
+      gsap.from(ref.current, { autoAlpha: 0, x: 24, duration: 0.5, ease: 'power3.out' });
+    },
+    { dependencies: [hive.slug], scope: ref },
+  );
+
+  return (
+    <aside ref={ref} className={`glass-panel ${styles.panel}`} aria-labelledby={headingId} data-testid="hive-panel">
+      <div className={styles.panelBar}>
+        <Link href={routes.home} scroll={false} className={styles.iconButton} aria-label="Close hive">
+          ✕
+        </Link>
+      </div>
+      <div className={styles.panelBody}>
+        <HiveDetail
+          hive={hive}
+          headingLevel={1}
+          headingId={headingId}
+          selectedTier={selectedTier}
+          onSelectTier={(i) => setTier(hive.slug, i)}
+          hoveredFrame={hoveredFrame}
+          onHoverFrame={setHoveredFrame}
+        />
+      </div>
+      <nav className={styles.panelNav} aria-label="Other hives">
+        {prev ? (
+          <Link href={routes.hive(prev.slug)} scroll={false} rel="prev">
+            ← {prev.name}
+          </Link>
+        ) : (
+          <span />
+        )}
+        {next && (
+          <Link href={routes.hive(next.slug)} scroll={false} rel="next">
+            {next.name} →
+          </Link>
+        )}
+      </nav>
+    </aside>
+  );
+}
