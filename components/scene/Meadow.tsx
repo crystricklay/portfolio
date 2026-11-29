@@ -1,0 +1,142 @@
+'use client';
+
+import { Html } from '@react-three/drei';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { Color, Object3D, type InstancedMesh } from 'three';
+import type { FlowerModel } from '@/lib/apiary';
+import { getHive } from '@/lib/content';
+import { tokens } from '@/lib/tokens';
+import { glassMaterial } from './materials';
+import styles from './scene.module.css';
+
+const PETALS = 6;
+const CENTER_TONES: Record<FlowerModel['skill']['category'], string> = {
+  platform: '#5d6872',
+  framework: '#76818b',
+  language: '#8d979f',
+  tool: '#a3abb2',
+  practice: '#b8bec4',
+};
+
+interface MeadowProps {
+  flowers: FlowerModel[];
+  /** Skill ids to light up (active skill, or skills of the hovered/selected hive). */
+  lit: ReadonlySet<string>;
+  hoveredSkill: string | null;
+  animate: boolean;
+  onHoverSkill: (id: string | null) => void;
+  onToggleSkill: (id: string) => void;
+}
+
+export function flowerHead(f: FlowerModel): [number, number, number] {
+  return [f.position[0], f.height, f.position[2]];
+}
+
+/** Skills as glass flowers: stems, petals, centres and hit spheres are each a single InstancedMesh. */
+export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onToggleSkill }: MeadowProps) {
+  const stems = useRef<InstancedMesh>(null);
+  const petals = useRef<InstancedMesh>(null);
+  const centers = useRef<InstancedMesh>(null);
+  const hits = useRef<InstancedMesh>(null);
+  const dummy = useMemo(() => new Object3D(), []);
+  const color = useMemo(() => new Color(), []);
+  const petalGlass = glassMaterial('project');
+
+  const write = (time: number) => {
+    flowers.forEach((f, i) => {
+      const sway = animate ? Math.sin(time * 0.9 + i * 1.7) * 0.05 : 0;
+      const [x, , z] = f.position;
+      const headX = x + sway * f.height;
+
+      dummy.position.set(x + (sway * f.height) / 2, f.height / 2, z);
+      dummy.rotation.set(0, 0, -sway);
+      dummy.scale.set(1, f.height, 1);
+      dummy.updateMatrix();
+      stems.current!.setMatrixAt(i, dummy.matrix);
+
+      for (let p = 0; p < PETALS; p++) {
+        const a = (p / PETALS) * Math.PI * 2 + i;
+        dummy.position.set(headX + Math.cos(a) * f.size * 0.75, f.height + 0.02, z + Math.sin(a) * f.size * 0.75);
+        dummy.rotation.set(0, -a, 0.18);
+        dummy.scale.set(f.size * 0.95, 1, f.size * 0.5);
+        dummy.updateMatrix();
+        petals.current!.setMatrixAt(i * PETALS + p, dummy.matrix);
+      }
+
+      dummy.position.set(headX, f.height + 0.04, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(f.size * 0.42);
+      dummy.updateMatrix();
+      centers.current!.setMatrixAt(i, dummy.matrix);
+      dummy.scale.setScalar(Math.max(0.45, f.size * 1.6));
+      dummy.updateMatrix();
+      hits.current!.setMatrixAt(i, dummy.matrix);
+    });
+    for (const m of [stems, petals, centers, hits]) m.current!.instanceMatrix.needsUpdate = true;
+  };
+
+  useLayoutEffect(() => {
+    write(0);
+    flowers.forEach((f, i) => {
+      const on = lit.has(f.skill.id) || hoveredSkill === f.skill.id;
+      centers.current!.setColorAt(i, color.set(on ? tokens.accent : CENTER_TONES[f.skill.category]).multiplyScalar(on ? 2.2 : 1));
+    });
+    centers.current!.instanceColor!.needsUpdate = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flowers, lit, hoveredSkill]);
+
+  useFrame(({ clock }) => {
+    if (animate) write(clock.elapsedTime);
+  });
+
+  const hovered = flowers.find((f) => f.skill.id === hoveredSkill);
+  const pick = (e: ThreeEvent<PointerEvent | MouseEvent>) => (e.instanceId === undefined ? undefined : flowers[e.instanceId]);
+
+  return (
+    <group name="meadow">
+      <instancedMesh ref={stems} args={[undefined, undefined, flowers.length]}>
+        <cylinderGeometry args={[0.012, 0.018, 1, 5]} />
+        <meshStandardMaterial color="#8d989f" roughness={0.6} />
+      </instancedMesh>
+      <instancedMesh ref={petals} args={[undefined, petalGlass, flowers.length * PETALS]}>
+        <cylinderGeometry args={[1, 1, 0.025, 6]} />
+      </instancedMesh>
+      <instancedMesh ref={centers} args={[undefined, undefined, flowers.length]}>
+        <icosahedronGeometry args={[1, 1]} />
+        <meshStandardMaterial roughness={0.4} toneMapped={false} />
+      </instancedMesh>
+      <instancedMesh
+        ref={hits}
+        args={[undefined, undefined, flowers.length]}
+        onPointerOver={(e) => {
+          const f = pick(e);
+          if (!f) return;
+          e.stopPropagation();
+          onHoverSkill(f.skill.id);
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          onHoverSkill(null);
+          document.body.style.cursor = '';
+        }}
+        onClick={(e) => {
+          const f = pick(e);
+          if (!f) return;
+          e.stopPropagation();
+          onToggleSkill(f.skill.id);
+        }}
+      >
+        <sphereGeometry args={[1, 8, 8]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+      </instancedMesh>
+
+      {hovered && (
+        <Html position={[hovered.position[0], hovered.height + 0.45, hovered.position[2]]} center className={styles.label} zIndexRange={[3, 0]}>
+          <strong>{hovered.skill.name}</strong>
+          <span>{hovered.hiveSlugs.map((s) => getHive(s)?.name ?? s).join(' · ')}</span>
+        </Html>
+      )}
+    </group>
+  );
+}
