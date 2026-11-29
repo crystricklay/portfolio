@@ -1,0 +1,44 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+@AGENTS.md
+
+Portfolio site presented as an "apiary". The source of truth for product decisions is `docs/SPEC.md`. Section 12 lists where the implementation deliberately differs from the earlier sections.
+
+## Commands
+
+```bash
+npm run dev            # dev server at http://localhost:3000/portfolio/ (note the base path)
+npm run lint           # ESLint flat config (next lint no longer exists in Next 16)
+npm run typecheck      # next typegen && tsc — typegen is required for PageProps/LayoutProps route types
+npm test               # Vitest unit tests (lib/**, components/scene/focusPose)
+npx vitest run lib/hexLayout.test.ts      # single test file
+npx vitest run -t "clamps height"         # single test by name
+npm run build          # static export into out/
+npm run serve          # serve out/ under /portfolio/ on :4173 (like GitHub Pages)
+npm run test:e2e       # Playwright against the built out/ — run `npm run build` first
+npx playwright test -g "keyboard" --project=desktop   # single e2e test
+npm run verify         # everything, in CI order
+```
+
+## Architecture
+
+- **Static export only** (`next.config.ts`: `output: 'export'`, `basePath: '/portfolio'`, `trailingSlash: true`). There are no server features. `cacheComponents` must stay off because it is incompatible with `dynamicParams = false` on `/hives/[slug]`. The base path is defined once in `lib/config.ts`. Use `withBase()` only for raw `/public` asset URLs, because `next/link` and the router add the base path themselves.
+- **Content → model → scene.** Typed data in `content/*.ts` is validated by `lib/validateContent.ts`, which a unit test enforces. Pure functions in `lib/` derive everything geometric: `hexLayout.ts` (chronological hex spiral), `hiveMetrics.ts` (height = duration, tier split, monograms), and `apiary.ts` (`buildApiary`/`buildMeadow`, deterministic PRNG). `lib/content.ts` exposes the resolved `apiary`/`meadow`. `BUILD_MONTH` resolves "Present" and is inlined at build time via `next.config` `env` so server and client agree.
+- **Persistent canvas.** `app/(apiary)/layout.tsx` renders `components/Experience.tsx`, so the WebGL canvas survives navigation between `/`, `/hives/[slug]/` and `/list/`. The page content is the overlay: `/` = intro card, `/hives/[slug]/` = the server-rendered hive panel, `/list/` = the full 2D view (the canvas is hidden and paused there).
+- **URL is the selection state.** The open hive comes from `usePathname()` (`lib/routes.ts`), and opening or closing a hive is `router.push`. Everything else that is transient UI state (hover, focus, active skill, selected tier, quality, intro) lives in the zustand store `state/store.ts`, which DOM overlays and the R3F scene share.
+- **Scene** (`components/scene/`, client only via `next/dynamic` `ssr:false` inside the `'use client'` Experience):
+  - Geometry is procedural: hex prisms, plus honeycomb and monogram `CanvasTexture`s.
+  - Glass is three's built-in transmission. Keep anything that must show *through* glass opaque.
+  - Lighting uses drei `Lightformer`s. Never use drei `Environment preset` or troika `Text` without a local font, because both fetch from CDNs.
+  - Bees are on a separate layer (`BEE_LAYER`) so `ContactShadows` ignores them.
+  - Camera framing for an open hive is the pure `focusPose()` and is unit-tested by projecting through a real `PerspectiveCamera`.
+- **Quality tiers** (`lib/quality.ts`): `high` / `medium` render 3D, and `low` (no WebGL2 or a software renderer) shows the list fallback. `?quality=…` pins a tier. E2E relies on `?quality=medium` because CI Chromium uses SwiftShader. Reduced motion disables bees, sway and camera tweens, and switches to `frameloop="demand"`. GSAP tweens must call `invalidate` to work in that mode.
+- **Design tokens** live in `lib/tokens.ts`. They are injected as CSS custom properties on `<html>` and imported directly by three.js code. There is one accent (ice blue) and no yellow.
+
+## Conventions and gotchas
+
+- The `react-hooks` lint rules from `eslint-config-next` are strict: no mutating `useThree` values in render or effects (go through `get()`), no `setState` directly in effects, and no reassigning closure variables in render callbacks.
+- Privacy: the site and repo are public. Never add a phone number, home address or references from the owner's CV. `content/` holds only what is meant to be published.
+- Deploy: `.github/workflows/deploy.yml` runs lint → typecheck → unit → build → e2e → Pages deploy on `main`, plus a monthly rebuild. `NEXT_PUBLIC_SITE_URL` comes from the repository owner.
