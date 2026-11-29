@@ -258,3 +258,18 @@ Blog, CMS, analytics, i18n, dark/light theme switching, sound.
 2. ~~Accent color~~ Decided: ice blue (`#A8DCF0` baseline).
 3. Remaining content gaps: see the **TBD** and **draft** items in 7.1 (redacted public CV, Upwork and GitHub URLs, public email confirmation, KPI thesis topic, project hives, review of the Veni draft and the bio).
 4. ~~Logos~~ Decided: engraved monograms only.
+
+## 12. Implementation notes (deviations from the sections above)
+
+Decided during implementation on 2026-11-29. Each one keeps the intent of the spec.
+
+- **Glass material (4.4, 6).** All tiers use three's built-in `MeshPhysicalMaterial` transmission, which renders one shared transmission pass, instead of drei `MeshTransmissionMaterial`, which adds a render pass per object. The medium tier samples glass at half resolution (`transmissionResolutionScale = 0.5`). Combs, bees and the ground are opaque, because transmissive meshes cannot see each other.
+- **Lighting (4.4).** Reflections come from an environment built out of drei `Lightformer`s, not from an HDRI file. Nothing is downloaded.
+- **Quality detection (6).** A WebGL2 probe plus a renderer-string heuristic (software rasterisers count as low), then drei `PerformanceMonitor`. `detect-gpu` is not used because it fetches benchmark data from a CDN. Runtime downgrades never go below medium, so the canvas is never swapped out while the visitor is using it. `?quality=high|medium|low` pins the tier, which E2E tests and debugging use.
+- **No-WebGL fallback (6).** On `/`, the list view renders inline with a notice and a "Try 3D anyway" button, instead of redirecting to `/list/`.
+- **Keyboard path (4.2).** A visible "hive dock" (chronological chips at the bottom) is the Tab path into the scene. Focusing or hovering a chip mirrors onto the hive.
+- **Frames (4.3).** Frames from the selected tier slide out sideways and fan out next to the hive like cards. Hovering a frame highlights the matching highlight in the panel, and the other way round.
+- **Routing.** The 3D scene lives in the `(apiary)` route-group layout, so the canvas persists across `/`, `/hives/[slug]/` and `/list/`. The URL is the single source of truth for the open hive. The hive panel *is* the server-rendered `/hives/[slug]/` page.
+- **SEO (8).** No `robots.txt`: it would be served at `/portfolio/robots.txt`, which crawlers ignore. The sitemap uses `NEXT_PUBLIC_SITE_URL`, which CI sets from the repository owner. No Open Graph image yet.
+- **Freshness.** "Present" resolves to the build month. The deploy workflow rebuilds monthly.
+- **CV.** The CV link is hidden while `profile.cvPath` is `null`.
