@@ -35,6 +35,15 @@ npm run verify         # everything, in CI order
   - Bees are on a separate layer (`BEE_LAYER`) so `ContactShadows` ignores them.
   - Camera framing for an open hive is the pure `focusPose()` and is unit-tested by projecting through a real `PerspectiveCamera`.
 - **Quality tiers** (`lib/quality.ts`): `high` / `medium` render 3D, and `low` (no WebGL2 or a software renderer) shows the list fallback. `?quality=…` pins a tier. E2E relies on `?quality=medium` because CI Chromium uses SwiftShader. Reduced motion disables bees, sway and camera tweens, and switches to `frameloop="demand"`. GSAP tweens must call `invalidate` to work in that mode.
+- **Scene performance rules.**
+  - Weak GPUs, and SwiftShader in CI, are sensitive to draw calls and per-pixel cost.
+  - Merge static parts. For example, the frame borders are one geometry (`Frame.tsx`).
+  - Keep the instanced comb for lifted frames only (`Comb` `detailed`).
+  - Hide offstage hives.
+  - Put decoration on `DECOR_LAYER` (`layers.ts`): the main camera renders it, `ContactShadows` ignores it, and the raycaster includes it.
+  - Measure before and after with SwiftShader FPS. `main` must not regress noticeably.
+- **Visual review.** `npm run dev`, then `node scripts/shots.mjs <dir>` (real GPU via ANGLE Metal; `?shot=1` freezes motion). Compare the overview, the close-ups and mobile.
+- **Logos and icons.** Run new SVGs through `python3 -I scripts/normalize-logo.py in.svg public/logos/x.svg [--drop-fill COLOR]`. In 3D, flat logo inlays are double-sided (SVG winding is arbitrary) and flat-shaded (degenerate triangles would otherwise produce NaNs that black out bloom).
 - **Design tokens** live in `lib/tokens.ts`. They are injected as CSS custom properties on `<html>` and imported directly by three.js code. There is one accent (ice blue) and no yellow.
 
 ## Conventions and gotchas
