@@ -6,11 +6,19 @@
 #   ignores, or when dependencies are not installed.
 # - Exit 2 when problems remain after auto-fix: Claude Code shows stderr to
 #   Claude, which then fixes them. The edit itself has already happened.
+# - Warnings alone exit 0 and are not reported; `npm run lint` shows them.
 #
 # Registered in .claude/settings.json. Input: hook JSON on stdin.
 set -uo pipefail
 
 root="${CLAUDE_PROJECT_DIR:-$(pwd)}"
+
+# Hooks run in a non-interactive shell where nvm may not be loaded. Say so
+# instead of silently disabling the hook (exit 1 = non-blocking notice).
+if ! command -v node >/dev/null 2>&1; then
+  echo "lint-on-edit: node not found on PATH; skipping eslint --fix" >&2
+  exit 1
+fi
 
 # Parse with node (always present in this project) rather than jq.
 file=$(node -e '
@@ -24,6 +32,8 @@ file=$(node -e '
 ')
 
 [[ -n "$file" && -f "$file" ]] || exit 0
+# A symlink could point outside the project, and --fix would write there.
+[[ -L "$file" ]] && exit 0
 case "$file" in
   *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs) ;;
   *) exit 0 ;;
