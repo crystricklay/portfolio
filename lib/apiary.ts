@@ -56,6 +56,11 @@ export interface FlowerModel {
   hiveSlugs: string[];
 }
 
+/** The centre of a flower's head, where bees land and trails end. */
+export function flowerHead(f: FlowerModel): [number, number, number] {
+  return [f.position[0], f.height, f.position[2]];
+}
+
 /** Small deterministic PRNG so the meadow is identical on every build and render. */
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
