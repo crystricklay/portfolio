@@ -26,6 +26,7 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       contents: write
       pull-requests: write
       issues: write
@@ -40,12 +41,25 @@ jobs:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+      # Without RELEASE_PLEASE_TOKEN the release PR is pushed with GITHUB_TOKEN, which
+      # triggers no workflows, so the required "build" check would never report.
+      # workflow_dispatch is exempt from that rule: run CI on the release branch head.
+      - name: Run CI on the release PR
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_PAT: ${{ secrets.RELEASE_PLEASE_TOKEN != '' }}
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+        run: |
+          if [ "$HAS_PAT" = "true" ]; then echo "PAT pushes trigger CI on their own"; exit 0; fi
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
 
   build-release:
     needs: release-please
     # Runs on a fresh release, or on schedule/manual runs (release-please is skipped then).
+    # The github-pages environment only accepts runs from main.
     if: >-
-      !cancelled() && !failure() &&
+      !cancelled() && !failure() && github.ref == 'refs/heads/main' &&
       (needs.release-please.outputs.release_created == 'true' || github.event_name != 'push')
     runs-on: ubuntu-latest
     env:
@@ -69,7 +83,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # The release commit already passed CI; unit tests are a cheap last guard.
+      # The release PR ran full CI (dispatched above); unit tests are a cheap last guard.
       - run: npm test
       - run: npm run build
       - uses: actions/configure-pages@v6
