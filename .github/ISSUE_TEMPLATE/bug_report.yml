@@ -1,0 +1,42 @@
+name: Bug report
+description: Something on the site looks or behaves wrong.
+labels: [bug]
+body:
+  - type: input
+    id: url
+    attributes:
+      label: Page URL
+      description: Include query parameters such as `?quality=medium`.
+      placeholder: https://<owner>.github.io/portfolio/hives/<slug>/
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+  - type: dropdown
+    id: view
+    attributes:
+      label: View
+      options:
+        - 3D apiary
+        - List view (/list/ or the no-WebGL fallback)
+        - Both
+  - type: input
+    id: env
+    attributes:
+      label: Browser, OS and device
+      placeholder: Safari 19, iOS, iPhone 15
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or console errors
