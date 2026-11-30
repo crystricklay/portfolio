@@ -15,12 +15,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  NEXT_PUBLIC_SITE_URL: https://${{ github.repository_owner }}.github.io/portfolio/
+
 jobs:
-  # The "Protect main" ruleset requires a check named "build"; keep this job id.
-  build:
+  checks:
     runs-on: ubuntu-latest
-    env:
-      NEXT_PUBLIC_SITE_URL: https://${{ github.repository_owner }}.github.io/portfolio/
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -31,12 +31,49 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+
+  # WebGL renders on the CPU (SwiftShader) on hosted runners, so the e2e suite runs one
+  # worker per runner and is split across runners instead. Each shard builds its own
+  # out/: the build is faster than passing an artifact between jobs.
+  e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npx playwright test --shard=${{ matrix.shard }}/6
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
+
+  # The "Protect main" ruleset requires a check named "build"; keep this job id.
+  # It gates on every job above, so a failed, cancelled or skipped job fails it
+  # (a skipped required check would otherwise count as passing).
+  build:
+    if: always()
+    needs: [checks, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All CI jobs passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "::error::A required CI job did not succeed ($RESULTS)"
+              exit 1
+            fi
+          done

@@ -246,7 +246,7 @@ About Veni (from public job listings): a Norwegian technology consultancy with a
 - ESLint and TypeScript strict, both enforced in CI.
 - Vitest unit tests: layout function, height and duration scaling, tier detection, content validation.
 - Playwright smoke tests: the home page loads, a hive opens via keyboard, `/hives/[slug]/` renders, and with WebGL disabled the page falls back to the list.
-- The CI workflow runs lint → typecheck → test → build → e2e on every PR and on `main`. Deploys happen only when a release-please release PR is merged: the new `vX.Y.Z` tag is built and deployed.
+- The CI workflow runs lint → typecheck → test → build → e2e on every PR and on `main` (e2e is sharded across parallel runners). Deploys happen only when a release-please release PR is merged: the new `vX.Y.Z` tag is built and deployed.
 
 ## 10. Out of scope (v1)
 

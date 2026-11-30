@@ -89,5 +89,5 @@ content/*.ts ──validate──▶ lib/ (pure model) ──▶ components/scen
 Trunk-based, with release-please ([ADR 0006](adr/0006-trunk-based-release-please.md), [release runbook](runbooks/release.md)):
 
 - PRs are squash-merged. `pr-title.yml` checks that the PR title, which becomes the commit on `main`, is a Conventional Commit.
-- `ci.yml` runs lint → typecheck → unit → build → e2e on every PR and on `main`. It never deploys. Its job id `build` is the required check of the "Protect main" ruleset.
+- `ci.yml` runs on every PR and on `main` and never deploys. The `checks` job runs lint → typecheck → unit. The `e2e` matrix splits Playwright across 6 runners (`--shard=i/6`, each builds `out/` itself), because SwiftShader allows only one worker per runner. The `build` job only gates on both: its id is the required check of the "Protect main" ruleset.
 - `release.yml` maintains the release PR. Merging that PR tags `vX.Y.Z`, and the same run builds that tag and deploys it to Pages. Monthly and manual runs redeploy the latest tag.
