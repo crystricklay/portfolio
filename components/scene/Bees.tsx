@@ -12,7 +12,6 @@ import {
   Matrix4,
   Object3D,
   PlaneGeometry,
-  QuadraticBezierCurve3,
   Sphere,
   Vector3,
   type InstancedMesh,
@@ -20,9 +19,9 @@ import {
   type Raycaster,
 } from 'three';
 import { beeVerses } from '@/content/beeVerses';
-import { mulberry32, type FlowerModel, type HiveModel } from '@/lib/apiary';
+import type { FlowerModel, HiveModel } from '@/lib/apiary';
+import { beePoint, beeRoutes } from './beeRoutes';
 import { DECOR_LAYER } from './layers';
-import { flowerHead } from './Meadow';
 import styles from './scene.module.css';
 
 interface BeesProps {
@@ -41,7 +40,6 @@ interface BeeReply {
   tailOffset: number;
   below: boolean;
   view: string;
-  utterance: SpeechSynthesisUtterance | null;
 }
 
 const BODY_LENGTH = 0.075;
@@ -115,17 +113,7 @@ export function Bees({ hives, flowers, count, frozenTime, view }: BeesProps) {
   const activeReply = reply?.view === view && reply.beeIndex < count ? reply : null;
   const flightTimes = useRef<number[]>([]);
   const previousVerse = useRef<string>(null);
-  const speaking = useRef<SpeechSynthesisUtterance>(null);
-
-  const stopSpeaking = useCallback(() => {
-    if (!speaking.current) return;
-    speaking.current = null;
-    window.speechSynthesis.cancel();
-  }, []);
-  const dismiss = useCallback(() => {
-    stopSpeaking();
-    setReply(null);
-  }, [stopSpeaking]);
+  const dismiss = useCallback(() => setReply(null), []);
 
   useEffect(() => {
     if (!reply) return;
@@ -143,9 +131,8 @@ export function Bees({ hives, flowers, count, frozenTime, view }: BeesProps) {
       window.removeEventListener('keydown', escape, true);
       window.removeEventListener('pointerdown', dismiss);
       window.removeEventListener('pagehide', dismiss);
-      if (speaking.current === reply.utterance) stopSpeaking();
     };
-  }, [reply, activeReply, dismiss, stopSpeaking]);
+  }, [reply, activeReply, dismiss]);
 
   function recite(event: ThreeEvent<MouseEvent>) {
     if (event.instanceId === undefined || event.delta > 3) return;
@@ -153,20 +140,10 @@ export function Bees({ hives, flowers, count, frozenTime, view }: BeesProps) {
     const choices = beeVerses.filter((verse) => verse !== previousVerse.current);
     const verse = choices[Math.floor(Math.random() * choices.length)];
     previousVerse.current = verse;
-    stopSpeaking();
-
-    let utterance: SpeechSynthesisUtterance | null = null;
-    if (window.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined') {
-      utterance = new SpeechSynthesisUtterance(verse);
-      utterance.lang = 'en-US';
-      speaking.current = utterance;
-      window.speechSynthesis.speak(utterance);
-    }
     const x = event.nativeEvent.clientX - size.left;
     setReply({
       beeIndex: event.instanceId,
       verse,
-      utterance,
       position: event.point.toArray(),
       tailOffset: x - clampReplyX(x, size.width),
       below: event.nativeEvent.clientY - size.top < 198,
@@ -174,21 +151,7 @@ export function Bees({ hives, flowers, count, frozenTime, view }: BeesProps) {
     });
   }
 
-  const routes = useMemo(() => {
-    const rand = mulberry32(42);
-    const weighted = hives.flatMap((h) => (h.current ? [h, h, h] : [h]));
-    return Array.from({ length: count }, () => {
-      const hive = weighted[Math.floor(rand() * weighted.length)];
-      const candidates = flowers.filter((f) => f.hiveSlugs.includes(hive.hive.slug));
-      const flower = candidates[Math.floor(rand() * candidates.length)] ?? flowers[0];
-      const a = new Vector3(...flowerHead(flower)).add(new Vector3(0, 0.12, 0));
-      const b = new Vector3(hive.position[0], hive.height * 0.85 + 0.3, hive.position[2]);
-      const mid = a.clone().lerp(b, 0.5).setY(Math.max(a.y, b.y) + 0.8 + rand() * 1.2);
-      mid.x += (rand() - 0.5) * 1.6;
-      mid.z += (rand() - 0.5) * 1.6;
-      return { curve: new QuadraticBezierCurve3(a, mid, b), speed: 0.025 + rand() * 0.035, phase: rand() * 2, wobble: rand() * 10 };
-    });
-  }, [hives, flowers, count]);
+  const routes = useMemo(() => beeRoutes(hives, flowers, count), [hives, flowers, count]);
 
   useLayoutEffect(() => {
     bodies.current?.layers.set(DECOR_LAYER);
@@ -211,13 +174,7 @@ export function Bees({ hives, flowers, count, frozenTime, view }: BeesProps) {
         ? previousTime ?? time
         : frozenTime ?? (previousTime === undefined ? time : previousTime + delta);
       flightTimes.current[i] = flightTime;
-      // Ping-pong along the route, easing in and out (bees hover at flowers and hive entrances).
-      const raw = (flightTime * r.speed + r.phase) % 2;
-      const t = raw < 1 ? raw : 2 - raw;
-      const eased = 0.5 - Math.cos(t * Math.PI) / 2;
-      r.curve.getPoint(eased, p);
-      r.curve.getPoint(Math.min(1, Math.max(0, eased + (raw < 1 ? 0.01 : -0.01))), ahead);
-      p.y += Math.sin(flightTime * 5 + r.wobble) * 0.025;
+      beePoint(r, flightTime, p, ahead);
       o.position.copy(p);
       o.lookAt(ahead);
       o.updateMatrix();
