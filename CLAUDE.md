@@ -50,7 +50,7 @@ npm run verify         # everything, in CI order
 - The `react-hooks` lint rules from `eslint-config-next` are strict: no mutating `useThree` values in render or effects (go through `get()`), no `setState` directly in effects, and no reassigning closure variables in render callbacks.
 - Privacy: the site and repo are public. Never add a phone number, home address or references from the owner's CV. `content/` holds only what is meant to be published.
 - CI and releases (trunk-based, no `dev` branch):
-  - `.github/workflows/ci.yml` runs lint → typecheck → unit → build → e2e on every PR and on `main`. It never deploys. Its job id `build` is the required check of the "Protect main" ruleset, so don't rename it.
+  - `.github/workflows/ci.yml` runs on every PR and on `main` and never deploys. The `checks` job runs lint → typecheck → unit, and the `e2e` matrix splits Playwright across 6 runners (`--shard=i/6`, each builds `out/` itself), because SwiftShader allows one worker per runner. The `build` job only gates on both and is the required check of the "Protect main" ruleset, so don't rename it.
   - `.github/workflows/release.yml` runs release-please on `main`. Feature merges only update the open release PR (version + CHANGELOG). Merging the release PR creates the `vX.Y.Z` tag and GitHub Release, and the same run builds that tag and deploys it to Pages. Production therefore always runs a tagged version.
   - The monthly schedule and manual runs redeploy the latest release tag (fresh "Present" durations), never unreleased commits. To ship, merge the release PR; to roll back, revert on `main` and release again.
   - `NEXT_PUBLIC_SITE_URL` comes from the repository owner.
