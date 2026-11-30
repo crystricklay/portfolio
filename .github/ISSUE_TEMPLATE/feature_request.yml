@@ -1,0 +1,32 @@
+name: Feature or content change
+description: A new capability, a scene improvement, or new or changed content.
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Content (hive, skill, profile)
+        - 3D scene / visuals
+        - UI overlay / list view
+        - Tooling / CI
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or goal
+      description: What is missing or could be better, and for whom?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: For anything bigger than one PR, write a spec from docs/templates/feature-spec.md.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Constraints or references
+      description: Spec sections, ADRs, performance budget, screenshots.

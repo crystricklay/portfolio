@@ -1,0 +1,28 @@
+# PRs are squash-merged, so the PR title becomes the commit on main that
+# release-please reads for the version bump and CHANGELOG. Check it early.
+#
+# Not a required check on purpose: release PRs are opened with GITHUB_TOKEN,
+# which does not trigger workflows, so a required check would block them.
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  conventional-title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: PR title is a Conventional Commit
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|perf|revert|refactor|docs|test|build|ci|chore|style)(\([a-z0-9._/-]+\))?!?: [^ ].*'
+          if [[ "$TITLE" =~ $pattern ]]; then
+            echo "OK: $TITLE"
+          else
+            echo "::error::PR title must be a Conventional Commit, e.g. 'feat: add X' or 'fix(scene): Y'. It becomes the squash commit on main. Got: $TITLE"
+            exit 1
+          fi
