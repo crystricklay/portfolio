@@ -7,7 +7,7 @@ export function Effects() {
   return (
     <EffectComposer multisampling={4}>
       <Bloom luminanceThreshold={1} luminanceSmoothing={0.2} intensity={0.7} mipmapBlur />
-      <Vignette offset={0.3} darkness={0.38} />
+      <Vignette offset={0.3} darkness={0.33} />
     </EffectComposer>
   );
 }

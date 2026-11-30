@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
 import { Box3, Vector3 } from 'three';
 import type { HiveModel } from '@/lib/apiary';
 import { focusPose } from './focusPose';
-import type { FrameSize } from './layout';
+import type { PresentedFrame } from './layout';
 
 const OVERVIEW = { position: new Vector3(0, 12, 23.5), target: new Vector3(0, 0.9, 0) };
 /** The beekeeper's spot at the edge of the apiary, where the intro starts. */
@@ -15,7 +15,8 @@ const TARGET_BOUNDS = new Box3(new Vector3(-16, -6, -16), new Vector3(16, 8, 16)
 
 interface CameraRigProps {
   selected: HiveModel | null;
-  frames: { count: number; size: FrameSize };
+  frame: PresentedFrame | null;
+  inspectedFrame: number | null;
   introActive: boolean;
   /** Changes when the visitor asks to reset the view. */
   resetSignal: number;
@@ -24,7 +25,7 @@ interface CameraRigProps {
   enabled: boolean;
 }
 
-export function CameraRig({ selected, frames, introActive, resetSignal, reducedMotion, enabled }: CameraRigProps) {
+export function CameraRig({ selected, frame, inspectedFrame, introActive, resetSignal, reducedMotion, enabled }: CameraRigProps) {
   const controls = useRef<CameraControls>(null);
   const getThree = useThree((s) => s.get);
   // Re-frame an open hive on resize; the overview pose ignores resizes so the visitor's orbit is kept.
@@ -36,9 +37,7 @@ export function CameraRig({ selected, frames, introActive, resetSignal, reducedM
     if (!c) return;
     c.minPolarAngle = 0.3;
     c.maxPolarAngle = 1.38;
-    c.minDistance = 3;
     c.maxDistance = 38;
-    c.smoothTime = 0.45;
     c.setBoundary(TARGET_BOUNDS);
   }, []);
 
@@ -49,9 +48,12 @@ export function CameraRig({ selected, frames, introActive, resetSignal, reducedM
     first.current = false;
     const { size, camera } = getThree();
     const fov = 'fov' in camera ? camera.fov : 38;
-    const pose = selected ? focusPose(selected, frames, size, fov) : introActive ? ENTRANCE : OVERVIEW;
+    const close = inspectedFrame !== null;
+    c.minDistance = close ? 2 : 3;
+    c.smoothTime = close ? 0.32 : 0.45;
+    const pose = selected && frame ? focusPose(selected, frame, size, fov, close ? 'frame' : 'hive') : introActive ? ENTRANCE : OVERVIEW;
     void c.setLookAt(pose.position.x, pose.position.y, pose.position.z, pose.target.x, pose.target.y, pose.target.z, animate);
-  }, [selected, frames, introActive, resetSignal, reducedMotion, sizeKey, getThree]);
+  }, [selected, frame, inspectedFrame, introActive, resetSignal, reducedMotion, sizeKey, getThree]);
 
   // Arrow keys orbit only when nothing else has focus (body or the canvas itself), so lists, panels,
   // dock links and buttons keep their native arrow-key behaviour.

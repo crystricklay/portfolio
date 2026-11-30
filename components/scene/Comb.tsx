@@ -1,11 +1,11 @@
 'use client';
 
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { Object3D, type InstancedMesh } from 'three';
+import { Color, Object3D, type InstancedMesh } from 'three';
 import { combPlate } from './combTexture';
 import { combCellGeometry } from './hexGeometry';
 import { CELL_RADIUS, combCells } from './layout';
-import { combBackMaterial, combWallMaterial } from './materials';
+import { combBackMaterial, combWallMaterial, combWarmth, warmLight } from './materials';
 
 interface CombProps {
   width: number;
@@ -38,15 +38,22 @@ function CombCells({ width, height, depth }: { width: number; height: number; de
   const geometry = combCellGeometry();
 
   useLayoutEffect(() => {
+    const mesh = cellsRef.current;
+    if (!mesh) return;
     const o = new Object3D();
+    const silver = new Color('#e4ecf5');
+    const gold = new Color(warmLight);
+    const color = new Color();
     cells.forEach(([x, y], i) => {
       o.position.set(x, y, 0);
       o.scale.set(CELL_RADIUS, CELL_RADIUS, depth * 2 + 0.006);
       o.updateMatrix();
-      cellsRef.current?.setMatrixAt(i, o.matrix);
+      mesh.setMatrixAt(i, o.matrix);
+      mesh.setColorAt(i, color.copy(silver).lerp(gold, 0.82 * combWarmth(x / width + 0.5, y / height + 0.5)));
     });
-    if (cellsRef.current) cellsRef.current.instanceMatrix.needsUpdate = true;
-  }, [cells, depth]);
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [cells, depth, height, width]);
 
   return (
     <group>

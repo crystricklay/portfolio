@@ -1,5 +1,6 @@
 import { BoxGeometry, CanvasTexture, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
 import { CELL_RADIUS } from './layout';
+import { combMetalFinish } from './materials';
 
 /**
  * One seamless period of the comb lattice used by combCells(): pointy-top cells, horizontal period
@@ -17,7 +18,7 @@ export function combTile(): CanvasTexture {
   canvas.width = Math.round(w);
   canvas.height = Math.round(h);
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#c9c7c1'; // cell floor (shadowed)
+  ctx.fillStyle = '#8e9ca9'; // inset seam between cells
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const centres: [number, number][] = [];
   for (const [cx, cy] of [[0, 0], [w / 2, 1.5 * px]] as [number, number][])
@@ -33,13 +34,13 @@ export function combTile(): CanvasTexture {
     }
     ctx.closePath();
     const g = ctx.createRadialGradient(cx, cy, px * 0.1, cx, cy, px);
-    g.addColorStop(0, '#d9d7d1');
-    g.addColorStop(0.78, '#e7e5e0');
-    g.addColorStop(1, '#f4f3ef');
+    g.addColorStop(0, '#bfcbd7');
+    g.addColorStop(0.78, '#acb9c7');
+    g.addColorStop(1, '#e6edf4');
     ctx.fillStyle = g;
     ctx.fill();
     ctx.lineWidth = px * 0.24;
-    ctx.strokeStyle = '#f4f3ef';
+    ctx.strokeStyle = '#e9f0f7';
     ctx.stroke();
   }
   tile = new CanvasTexture(canvas);
@@ -79,7 +80,7 @@ export function combPlate(width: number, height: number) {
   if (!plate) {
     plate = {
       geometry: new BoxGeometry(width, height, 0.012),
-      material: new MeshStandardMaterial({ map: combTileFor(width, height), roughness: 0.6 }),
+      material: new MeshStandardMaterial({ map: combTileFor(width, height), ...combMetalFinish }),
     };
     plates.set(key, plate);
   }

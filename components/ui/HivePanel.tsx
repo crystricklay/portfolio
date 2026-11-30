@@ -4,7 +4,7 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { Hive } from '@/content/types';
 import { routes } from '@/lib/routes';
 import { useApiary } from '@/state/store';
@@ -22,15 +22,23 @@ export function HivePanel({ hive, prev, next }: HivePanelProps) {
   const router = useRouter();
   const ref = useRef<HTMLElement>(null);
   const selectedTier = useApiary((s) => s.tierBySlug[hive.slug] ?? hive.tiers.length - 1);
-  const hoveredFrame = useApiary((s) => s.hoveredFrame);
+  const inspectedFrame = useApiary((s) => s.frameFocusSlug === hive.slug ? s.frameBySlug[hive.slug] : null);
+  const hasScene = useApiary((s) => s.quality === 'high' || s.quality === 'medium');
   const setTier = useApiary((s) => s.setTier);
-  const setHoveredFrame = useApiary((s) => s.setHoveredFrame);
+  const toggleFrameFocus = useApiary((s) => s.toggleFrameFocus);
+  const clearFrameFocus = useApiary((s) => s.clearFrameFocus);
   const dismissIntro = useApiary((s) => s.dismissIntro);
   const reducedMotion = useApiary((s) => s.reducedMotion);
   const headingId = `hive-${hive.slug}-title`;
 
   // A deep link or an opened hive means the visitor is past the intro.
   useEffect(() => dismissIntro(), [dismissIntro]);
+  useEffect(() => () => clearFrameFocus(hive.slug), [clearFrameFocus, hive.slug]);
+
+  const backToHive = useCallback(() => {
+    ref.current?.querySelector<HTMLButtonElement>('[data-active] button')?.focus({ preventScroll: true });
+    clearFrameFocus(hive.slug);
+  }, [clearFrameFocus, hive.slug]);
 
   // Move focus to the heading when the hive opens or changes, so keyboard and screen-reader users land in
   // the panel; when the panel goes away, hand focus back to this hive's chip in the dock.
@@ -57,11 +65,15 @@ export function HivePanel({ hive, prev, next }: HivePanelProps) {
     const onKey = (e: KeyboardEvent) => {
       // An open dialog (e.g. Contact) owns Escape; keydown reaches us before the dialog's cancel event.
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+      if (useApiary.getState().frameFocusSlug === hive.slug) {
+        backToHive();
+        return;
+      }
       router.push(routes.home, { scroll: false });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [router]);
+  }, [router, hive.slug, backToHive]);
 
   useGSAP(
     () => {
@@ -73,8 +85,14 @@ export function HivePanel({ hive, prev, next }: HivePanelProps) {
   );
 
   return (
-    <aside ref={ref} className={`glass-panel ${styles.panel}`} aria-labelledby={headingId} data-testid="hive-panel">
+    <aside ref={ref} className={`glass-panel ${styles.panel}`} aria-labelledby={headingId}
+      data-testid="hive-panel" data-frame-focus={inspectedFrame !== null || undefined}>
       <div className={styles.panelBar}>
+        {inspectedFrame !== null && (
+          <button type="button" className={`${styles.linkButton} ${styles.backToHive}`} onClick={backToHive}>
+            Back to hive
+          </button>
+        )}
         <Link href={routes.home} scroll={false} className={styles.iconButton} aria-label="Close hive">
           ✕
         </Link>
@@ -86,8 +104,8 @@ export function HivePanel({ hive, prev, next }: HivePanelProps) {
           headingId={headingId}
           selectedTier={selectedTier}
           onSelectTier={(i) => setTier(hive.slug, i)}
-          hoveredFrame={hoveredFrame}
-          onHoverFrame={setHoveredFrame}
+          inspectedFrame={inspectedFrame}
+          onToggleFrameFocus={hasScene ? (i) => toggleFrameFocus(hive.slug, i) : undefined}
         />
       </div>
       <nav className={styles.panelNav} aria-label="Other hives">

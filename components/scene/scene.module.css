@@ -18,3 +18,58 @@
 .label span {
   color: var(--ink-muted);
 }
+
+.beeBubble {
+  position: relative;
+  width: min(320px, calc(100vw - 24px));
+  padding: 12px 32px 13px 15px;
+  transform: translate(-50%, calc(-100% - 11px));
+  border: 1px solid rgb(255 255 255 / 0.88);
+  border-radius: 14px;
+  background: #f3f9fd;
+  box-shadow: 0 12px 30px -14px rgb(21 26 31 / 0.44);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.beeBubble::after {
+  position: absolute;
+  top: 100%;
+  left: clamp(13px, calc(50% + var(--bee-tail-offset)), calc(100% - 13px));
+  border: 7px solid transparent;
+  border-top-color: #f3f9fd;
+  transform: translateX(-50%);
+  content: '';
+}
+
+.beeBubble[data-below] {
+  transform: translate(-50%, 11px);
+}
+
+.beeBubble[data-below]::after {
+  top: auto;
+  bottom: 100%;
+  border-top-color: transparent;
+  border-bottom-color: #f3f9fd;
+}
+
+.beeClose {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent-ink);
+  font-size: 20px;
+  line-height: 1;
+  pointer-events: auto;
+}
+
+.beeClose:hover {
+  background: rgb(31 95 120 / 0.08);
+}

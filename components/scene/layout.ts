@@ -1,11 +1,20 @@
 /** Pure layout maths for hive parts (no three.js objects), unit-tested in layout.test.ts. */
 
+import type { HiveType } from '@/content/types';
+
 export const COS30 = Math.cos(Math.PI / 6);
 
 /** Height of the gallery pedestal every hive stands on. */
 export const PLINTH_HEIGHT = 0.22;
+export const PLINTH_SCALE = 1.16;
+export const CAP_COLLAR_HEIGHT = 0.24;
+export const CAP_CROWN_HEIGHT: Record<HiveType, number> = { company: 0.06, university: 0.19, project: 0.06 };
 
-/** Top of the last tier (below the cap): frames lift from here. */
+export function hiveCapHeight(type: HiveType): number {
+  return CAP_COLLAR_HEIGHT + CAP_CROWN_HEIGHT[type];
+}
+
+/** Top of the last tier, below the cap. */
 export function hiveTop(tierHeights: readonly number[]): number {
   return PLINTH_HEIGHT + tierHeights.reduce((a, b) => a + b, 0);
 }
@@ -45,6 +54,14 @@ export interface FrameSize {
   height: number;
 }
 
+export const FRAME_BAR = 0.015;
+export const FRAME_DEPTH = 0.03;
+export const FRAME_LUG_WIDTH = 0.1;
+
+export function frameInscriptionSize({ width, height }: FrameSize): FrameSize {
+  return { width: width * 0.86, height: Math.min(height * 0.82, width) };
+}
+
 /** A frame fits inside the hex tier with clearance; height follows the tier window. */
 export function frameSize(radius: number, tierHeight: number): FrameSize {
   return { width: 2 * radius * COS30 * 0.78, height: Math.max(0.28, tierHeight * 0.62) };
@@ -57,38 +74,20 @@ export function framesInZ(count: number, radius: number): number[] {
   return Array.from({ length: count }, (_, i) => -span / 2 + (i * span) / (count - 1));
 }
 
-export interface LiftPose {
-  x: number;
-  y: number;
-  z: number;
-  rotY: number;
+export interface PresentedFrame {
+  size: FrameSize;
+  position: { x: number; y: number; z: number };
 }
 
-/** Gap between the hive top and the bottom of lifted frames. */
-export const LIFT_GAP = 0.28;
-/** Horizontal step between lifted frames, as a fraction of frame width (they overlap like cards). */
-export const LIFT_STEP = 0.56;
-
-/**
- * Pose of frame `i` of `n` once lifted out of the hive top: a shallow arc of overlapping cards,
- * centred over the hive and facing the front (+Z), never wider than ±(width/2 + (n-1)·step/2).
- */
-export function frameLiftPose(i: number, n: number, frame: FrameSize, hiveTop: number): LiftPose {
-  const mid = (n - 1) / 2;
-  const t = i - mid;
-  const x = t * frame.width * LIFT_STEP;
+/** The frame slides out to the hive's left without leaving the height of its tier. */
+export function presentedFrame(radius: number, tierHeights: readonly number[], tier: number): PresentedFrame {
+  const size = frameSize(radius, tierHeights[tier]);
   return {
-    x,
-    y: hiveTop + LIFT_GAP + frame.height / 2,
-    z: 0.18 - 0.16 * t * t * LIFT_STEP + i * 0.012,
-    rotY: -t * 0.16,
+    size,
+    position: {
+      x: -(radius * PLINTH_SCALE + (size.width + FRAME_LUG_WIDTH) / 2 + 0.28),
+      y: hiveTop(tierHeights.slice(0, tier)) + tierHeights[tier] / 2,
+      z: 0.08,
+    },
   };
-}
-
-/** Local-space bounds (hive + lifted frames) used for camera framing. */
-export function liftedBounds(n: number, frame: FrameSize, radius: number, hiveTop: number) {
-  const fanHalf = n > 0 ? frame.width / 2 + ((n - 1) / 2) * frame.width * LIFT_STEP : 0;
-  const halfWidth = Math.max(radius, fanHalf);
-  const top = n > 0 ? hiveTop + LIFT_GAP + frame.height : hiveTop;
-  return { minX: -halfWidth, maxX: halfWidth, minY: 0, maxY: top };
 }

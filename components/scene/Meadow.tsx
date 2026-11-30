@@ -6,8 +6,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, Object3D, Vector3, type InstancedMesh } from 'three';
 import type { FlowerModel } from '@/lib/apiary';
 import { getHive } from '@/lib/content';
-import { tokens } from '@/lib/tokens';
-import { glassMaterial } from './materials';
+import { contactShadowGeometry, flowerFootMaterial, glassMaterial, warmLight } from './materials';
 import { DECOR_LAYER } from './layers';
 import styles from './scene.module.css';
 
@@ -17,13 +16,6 @@ const NEAR = 5;
 const FADE = 1.6;
 /** Overall flower scale relative to the meadow model. */
 const SCALE = 0.78;
-const CENTER_TONES: Record<FlowerModel['skill']['category'], string> = {
-  platform: '#5d6872',
-  framework: '#76818b',
-  language: '#8d979f',
-  tool: '#a3abb2',
-  practice: '#b8bec4',
-};
 
 interface MeadowProps {
   flowers: FlowerModel[];
@@ -44,6 +36,7 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
   const stems = useRef<InstancedMesh>(null);
   const petals = useRef<InstancedMesh>(null);
   const centers = useRef<InstancedMesh>(null);
+  const feet = useRef<InstancedMesh>(null);
   const hits = useRef<InstancedMesh>(null);
   const dummy = useMemo(() => new Object3D(), []);
   const color = useMemo(() => new Color(), []);
@@ -78,27 +71,34 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
 
       dummy.position.set(headX, f.height + 0.04, z);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(f.size * 0.32 * k);
+      dummy.scale.setScalar(f.size * 0.36 * k);
       dummy.updateMatrix();
       centers.current!.setMatrixAt(i, dummy.matrix);
       dummy.scale.setScalar(Math.max(0.45, f.size * 1.6));
       dummy.updateMatrix();
       hits.current!.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(x, 0.009, z);
+      dummy.scale.setScalar(f.size * 2.9 * k);
+      dummy.updateMatrix();
+      feet.current!.setMatrixAt(i, dummy.matrix);
     });
-    for (const m of [stems, petals, centers, hits]) m.current!.instanceMatrix.needsUpdate = true;
+    for (const m of [stems, petals, centers, hits, feet]) m.current!.instanceMatrix.needsUpdate = true;
   };
 
   useLayoutEffect(() => {
-    for (const m of [stems, petals, centers, hits]) m.current?.layers.set(DECOR_LAYER);
+    for (const m of [stems, petals, centers, hits, feet]) m.current?.layers.set(DECOR_LAYER);
   }, []);
 
   useLayoutEffect(() => {
     write(0);
     flowers.forEach((f, i) => {
       const on = lit.has(f.skill.id) || hoveredSkill === f.skill.id;
-      centers.current!.setColorAt(i, color.set(on ? tokens.accent : CENTER_TONES[f.skill.category]).multiplyScalar(on ? 2.2 : 1));
+      centers.current!.setColorAt(i, color.set(on ? '#fff1c7' : warmLight).multiplyScalar(on ? 2.6 : 1.45));
+      feet.current!.setColorAt(i, color.set(on ? '#ffd18a' : warmLight).multiplyScalar(on ? 2 : 1.2));
     });
     centers.current!.instanceColor!.needsUpdate = true;
+    feet.current!.instanceColor!.needsUpdate = true;
     invalidate();
     // `write` is a plain render-scoped helper; its inputs are listed here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -123,8 +123,9 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
       </instancedMesh>
       <instancedMesh ref={centers} args={[undefined, undefined, flowers.length]}>
         <icosahedronGeometry args={[1, 1]} />
-        <meshStandardMaterial roughness={0.4} toneMapped={false} />
+        <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
+      <instancedMesh ref={feet} args={[contactShadowGeometry, flowerFootMaterial, flowers.length]} dispose={null} />
       <instancedMesh
         ref={hits}
         args={[undefined, undefined, flowers.length]}

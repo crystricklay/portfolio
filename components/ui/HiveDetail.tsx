@@ -1,7 +1,7 @@
 import type { Hive } from '@/content/types';
 import { BUILD_MONTH, HIVE_TYPE_LABEL, getSkill } from '@/lib/content';
 import { formatDuration, formatPeriod, monthsBetween } from '@/lib/dates';
-import { hiveEnd, hiveMonths, hiveStart, monogramFor } from '@/lib/hiveMetrics';
+import { hiveEnd, hiveMonths, hiveStart, isCurrentWorkplace, monogramFor } from '@/lib/hiveMetrics';
 import { LogoMark } from './LogoMark';
 import styles from './ui.module.css';
 
@@ -13,11 +13,11 @@ interface HiveDetailProps {
   /** Interactive mode: only the selected tier's frames are shown and tiers are buttons. */
   selectedTier?: number;
   onSelectTier?: (index: number) => void;
-  hoveredFrame?: number | null;
-  onHoverFrame?: (index: number | null) => void;
+  inspectedFrame?: number | null;
+  onToggleFrameFocus?: (index: number) => void;
 }
 
-export function HiveDetail({ hive, headingLevel = 2, headingId, selectedTier, onSelectTier, hoveredFrame, onHoverFrame }: HiveDetailProps) {
+export function HiveDetail({ hive, headingLevel = 2, headingId, selectedTier, onSelectTier, inspectedFrame, onToggleFrameFocus }: HiveDetailProps) {
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const interactive = onSelectTier !== undefined && selectedTier !== undefined;
   const months = hiveMonths(hive, BUILD_MONTH);
@@ -31,9 +31,11 @@ export function HiveDetail({ hive, headingLevel = 2, headingId, selectedTier, on
         </span>
         <div>
           <p className={styles.eyebrow}>
-            <span className={styles.typeBadge} data-type={hive.type}>
-              {HIVE_TYPE_LABEL[hive.type]}
-            </span>
+            {isCurrentWorkplace(hive, BUILD_MONTH) ? (
+              <span className={styles.workplaceBadge}>Current workplace</span>
+            ) : (
+              <span className={styles.typeBadge} data-type={hive.type}>{HIVE_TYPE_LABEL[hive.type]}</span>
+            )}
             {hive.location && <span>{hive.location}</span>}
           </p>
           <Heading id={headingId} className={styles.detailTitle} tabIndex={-1}>
@@ -51,7 +53,9 @@ export function HiveDetail({ hive, headingLevel = 2, headingId, selectedTier, on
       {interactive && hive.tiers.length > 1 && (
         <div className={styles.tierTabs} role="group" aria-label="Roles">
           {hive.tiers.map((tier, i) => (
-            <button key={tier.title} type="button" aria-pressed={i === selectedTier} onClick={() => onSelectTier(i)}>
+            <button key={tier.title} type="button" aria-pressed={i === selectedTier} onClick={() => {
+              if (i !== selectedTier) onSelectTier(i);
+            }}>
               {tier.title}
             </button>
           ))}
@@ -66,15 +70,19 @@ export function HiveDetail({ hive, headingLevel = 2, headingId, selectedTier, on
               {formatPeriod(tier.start, tier.end)} · {formatDuration(monthsBetween(tier.start, tier.end, BUILD_MONTH))}
             </span>
           </h3>
+          {onToggleFrameFocus && <p className={styles.frameHint}>Select a highlight to look closer at its frame.</p>}
           <ol className={styles.frames}>
             {tier.frames.map((frame, i) => (
               <li
                 key={frame}
-                data-active={interactive && hoveredFrame === i ? '' : undefined}
-                onMouseEnter={onHoverFrame ? () => onHoverFrame(i) : undefined}
-                onMouseLeave={onHoverFrame ? () => onHoverFrame(null) : undefined}
+                data-interactive={onToggleFrameFocus ? '' : undefined}
+                data-active={onToggleFrameFocus && inspectedFrame === i ? '' : undefined}
               >
-                {frame}
+                {onToggleFrameFocus ? (
+                  <button type="button" aria-pressed={inspectedFrame === i} onClick={() => onToggleFrameFocus(i)}>
+                    {frame}
+                  </button>
+                ) : frame}
               </li>
             ))}
           </ol>

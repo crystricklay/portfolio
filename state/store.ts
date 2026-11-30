@@ -18,7 +18,9 @@ interface ApiaryState {
   resetToken: number;
   /** Selected tier per hive slug; defaults to the latest tier. */
   tierBySlug: Record<string, number>;
-  hoveredFrame: number | null;
+  /** The frame displayed beside each hive, defaulting to the first achievement. */
+  frameBySlug: Record<string, number>;
+  frameFocusSlug: string | null;
   introDismissed: boolean;
   /** True once the scene's shaders are compiled and the first frame can render without stalling. */
   sceneReady: boolean;
@@ -36,7 +38,8 @@ interface ApiaryState {
   setHoveredSkill: (id: string | null) => void;
   resetView: () => void;
   setTier: (slug: string, index: number) => void;
-  setHoveredFrame: (index: number | null) => void;
+  toggleFrameFocus: (slug: string, index: number) => void;
+  clearFrameFocus: (slug: string) => void;
   dismissIntro: () => void;
   setSceneReady: (ready: boolean) => void;
   setShot: (shot: boolean) => void;
@@ -54,7 +57,8 @@ export const useApiary = create<ApiaryState>((set) => ({
   hoveredSkill: null,
   resetToken: 0,
   tierBySlug: {},
-  hoveredFrame: null,
+  frameBySlug: {},
+  frameFocusSlug: null,
   introDismissed: false,
   sceneReady: false,
   shot: false,
@@ -68,8 +72,16 @@ export const useApiary = create<ApiaryState>((set) => ({
   setActiveSkill: (activeSkill) => set({ activeSkill }),
   setHoveredSkill: (hoveredSkill) => set({ hoveredSkill }),
   resetView: () => set((s) => ({ resetToken: s.resetToken + 1, activeSkill: null })),
-  setTier: (slug, index) => set((s) => ({ tierBySlug: { ...s.tierBySlug, [slug]: index }, hoveredFrame: null })),
-  setHoveredFrame: (hoveredFrame) => set({ hoveredFrame }),
+  setTier: (slug, index) => set((s) => ({
+    tierBySlug: { ...s.tierBySlug, [slug]: index },
+    frameBySlug: { ...s.frameBySlug, [slug]: 0 },
+    frameFocusSlug: s.frameFocusSlug === slug ? null : s.frameFocusSlug,
+  })),
+  toggleFrameFocus: (slug, index) => set((s) => ({
+    frameBySlug: { ...s.frameBySlug, [slug]: index },
+    frameFocusSlug: s.frameFocusSlug === slug && s.frameBySlug[slug] === index ? null : slug,
+  })),
+  clearFrameFocus: (slug) => set((s) => s.frameFocusSlug === slug ? { frameFocusSlug: null } : s),
   dismissIntro: () => set({ introDismissed: true }),
   setSceneReady: (sceneReady) => set({ sceneReady }),
   setShot: (shot) => set({ shot }),

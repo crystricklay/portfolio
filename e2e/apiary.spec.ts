@@ -1,11 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { focusPose } from '../components/scene/focusPose';
+import { hiveCapHeight, presentedFrame } from '../components/scene/layout';
+import { apiary } from '../lib/content';
 
 /** `?quality=medium` pins the 3D tier: SwiftShader would otherwise (correctly) be classified as low. */
 const HOME_3D = './?quality=medium';
 
 /** Waits until the 3D scene has compiled its shaders; before that, software WebGL can block the main thread. */
 async function waitForScene(page: Page) {
-  await expect(page.locator('[data-scene-ready]')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.locator('[data-scene-ready]')).toHaveCount(1, { timeout: process.env.CI ? 45_000 : 30_000 });
 }
 
 function collectErrors(page: Page) {
@@ -31,6 +35,62 @@ test.describe('with animations', () => {
     await expect(page.getByRole('navigation', { name: 'Hives' })).toBeVisible();
     expect(errors).toEqual([]);
   });
+
+  test('List fades the 3D stage while keeping the same canvas size', async ({ page }) => {
+    await page.addInitScript(() => sessionStorage.setItem('apiary:intro-seen', '1'));
+    await page.goto(HOME_3D);
+    await waitForScene(page);
+
+    const canvas = page.getByTestId('apiary-canvas');
+    const stage = canvas.locator('..');
+    const size = () => stage.evaluate((element) => [element.clientWidth, element.clientHeight]);
+    const originalSize = await size();
+    const fades = await stage.evaluateHandle((element) => {
+      const properties: string[] = [];
+      element.addEventListener('transitionrun', (event) => {
+        if (event instanceof TransitionEvent && event.target === element && event.propertyName === 'opacity') {
+          properties.push(event.propertyName);
+        }
+      });
+      return properties;
+    });
+
+    await page.getByRole('link', { name: 'List', exact: true }).click();
+    await expect(page).toHaveURL(/\/portfolio\/list\/$/);
+    await expect.poll(() => fades.evaluate((properties) => properties.length)).toBe(1);
+    await expect(stage).toHaveCSS('visibility', 'hidden');
+    expect(await size()).toEqual(originalSize);
+
+    await page.getByRole('link', { name: '3D', exact: true }).click();
+    await expect(page).toHaveURL(/\/portfolio\/$/);
+    await expect.poll(() => fades.evaluate((properties) => properties.length)).toBe(2);
+    await expect(canvas.locator('canvas')).toBeVisible();
+  });
+});
+
+test('a bee recites a different stanza when tapped again', async ({ page, hasTouch }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('apiary:intro-seen', '1');
+    window.speechSynthesis.speak = (utterance) => sessionStorage.setItem('bee-stanza', utterance.text);
+  });
+  await page.goto('./?quality=medium&shot=1');
+  await waitForScene(page);
+
+  const canvas = page.getByTestId('apiary-canvas').locator('canvas');
+  // Shot mode fixes the flight paths so the same bee can be selected on both viewports.
+  const position = hasTouch ? { x: 318, y: 248 } : { x: 736, y: 213 };
+  const selectBee = () => hasTouch ? canvas.tap({ position }) : canvas.click({ position });
+  await selectBee();
+  const verse = page.getByTestId('bee-verse');
+  await expect(verse).toBeVisible();
+  const first = (await verse.textContent())!;
+  expect(first.split('\n')).toHaveLength(4);
+  expect(await page.evaluate(() => sessionStorage.getItem('bee-stanza'))).toBe(first);
+
+  await selectBee();
+  await expect(verse).not.toHaveText(first);
+  await page.getByRole('button', { name: 'Close bee message' }).click();
+  await expect(verse).toHaveCount(0);
 });
 
 test('a hive opens from the keyboard, updates the URL and closes with Escape', async ({ page }) => {
@@ -58,13 +118,38 @@ test('a hive opens from the keyboard, updates the URL and closes with Escape', a
   await expect(page.getByTestId('apiary-canvas').locator('canvas')).toHaveCount(1);
 });
 
+test('another hive opens directly from its lowered lid', async ({ page, hasTouch }) => {
+  await page.goto('hives/veni/?quality=medium');
+  await waitForScene(page);
+
+  const canvas = page.getByTestId('apiary-canvas').locator('canvas');
+  const viewport = (await canvas.boundingBox())!;
+  const camera = new PerspectiveCamera(30, viewport.width / viewport.height, 0.1, 140);
+  const selected = apiary.find(({ hive }) => hive.slug === 'veni')!;
+  const neighbour = apiary.find(({ hive }) => hive.slug === 'vanylven')!;
+  const frame = presentedFrame(selected.radius, selected.tierHeights, selected.tierHeights.length - 1);
+  const pose = focusPose(selected, frame, viewport, camera.fov, 'hive');
+  camera.position.copy(pose.position);
+  camera.lookAt(pose.target);
+  camera.updateMatrixWorld();
+  const lid = new Vector3(neighbour.position[0], hiveCapHeight(neighbour.hive.type), neighbour.position[2]).project(camera);
+  const point = { x: (lid.x + 1) * viewport.width / 2, y: (1 - lid.y) * viewport.height / 2 };
+
+  if (hasTouch) await canvas.tap({ position: point });
+  else await canvas.click({ position: point });
+  await expect(page).toHaveURL(/\/hives\/vanylven\/$/);
+  await expect(page.getByTestId('hive-panel').getByRole('heading', { level: 1, name: 'Vanylven kommune' })).toBeVisible();
+});
+
 test('hive pages are pre-rendered with their content', async ({ request }) => {
   const res = await request.get('hives/veni/');
   expect(res.status()).toBe(200);
   const html = await res.text();
   expect(html).toContain('Veni');
+  expect(html).toContain('Current workplace');
   expect(html).toContain('IT Consultant');
   expect(html).toContain('Copilot Studio');
+  expect(await (await request.get('hives/kpi/')).text()).not.toContain('Current workplace');
 });
 
 test('multi-tier hives switch roles', async ({ page }) => {
@@ -75,6 +160,38 @@ test('multi-tier hives switch roles', async ({ page }) => {
   await panel.getByRole('button', { name: 'B.Sc. Software Engineering' }).click();
   await expect(panel.getByRole('button', { name: 'B.Sc. Software Engineering' })).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.getByText('Completed the four-year Software Engineering programme')).toBeVisible();
+});
+
+test('selecting an achievement opens its close-up and Escape returns to the hive', async ({ page }) => {
+  await page.goto('hives/veni/?quality=medium');
+  await waitForScene(page);
+  const panel = page.getByTestId('hive-panel');
+  const first = panel.getByRole('button', { name: /Builds business apps/ });
+  const second = panel.getByRole('button', { name: /Designs and ships AI agents/ });
+  const back = panel.getByRole('button', { name: 'Back to hive' });
+
+  await expect(first).toHaveAttribute('aria-pressed', 'false');
+  await expect(back).toHaveCount(0);
+
+  await first.click();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(back).toBeVisible();
+
+  await second.focus();
+  await page.keyboard.press('Enter');
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await expect(first).toHaveAttribute('aria-pressed', 'false');
+  // The artwork carries the inscription. The panel button remains the accessible text.
+  await expect(page.getByTestId('frame-caption')).toHaveCount(0);
+
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/hives\/veni\//);
+  await expect(second).toHaveAttribute('aria-pressed', 'false');
+  await expect(back).toHaveCount(0);
+
+  await second.click();
+  await back.click();
+  await expect(back).toHaveCount(0);
 });
 
 test('list view contains every hive, skills and contact', async ({ page }) => {

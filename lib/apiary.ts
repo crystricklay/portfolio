@@ -1,6 +1,6 @@
 import type { Hive, Skill } from '@/content/types';
 import { axialToWorld, layoutOnHexGrid, type Axial } from './hexLayout';
-import { hiveHeight, hiveMonths, isCurrent, tierHeights } from './hiveMetrics';
+import { hiveHeight, hiveMonths, isCurrent, isCurrentWorkplace, tierHeights } from './hiveMetrics';
 
 /** Distance between neighbouring hive centres. */
 export const HIVE_SPACING = 3.6;
@@ -19,6 +19,7 @@ export interface HiveModel {
   height: number;
   tierHeights: number[];
   current: boolean;
+  currentWorkplace: boolean;
 }
 
 export function buildApiary(hives: readonly Hive[], now: string): HiveModel[] {
@@ -39,6 +40,7 @@ export function buildApiary(hives: readonly Hive[], now: string): HiveModel[] {
       height,
       tierHeights: tierHeights(hive, height, now),
       current: isCurrent(hive),
+      currentWorkplace: isCurrentWorkplace(hive, now),
     };
   });
 }
