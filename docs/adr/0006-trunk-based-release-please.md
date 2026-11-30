@@ -22,6 +22,6 @@ The repository and the site are public. A broken commit on `main` must never rea
 
 ## Consequences
 
-- Commit messages follow Conventional Commits, because release-please derives the version and CHANGELOG from them.
+- Commit messages follow Conventional Commits, because release-please derives the version and CHANGELOG from them. PRs land as merge commits, so messages are final once merged. Only `feat`, `fix`, `perf` and `revert` commits trigger a release.
 - Never hand-edit versions or `CHANGELOG.md`, and never rename the `build` job.
-- Roll back by reverting on `main` and releasing again. See [runbooks/release.md](../runbooks/release.md).
+- Roll back by reverting on `main` with a `fix: revert …` commit and releasing again. See [runbooks/release.md](../runbooks/release.md).

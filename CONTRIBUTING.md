@@ -38,5 +38,5 @@ For changes bigger than one PR, start from [docs/templates/feature-spec.md](docs
 ## Working with Claude Code
 
 - [CLAUDE.md](CLAUDE.md) is the agent's entry point. Keep it short and link to `docs/` instead of duplicating it.
-- `.claude/settings.json` is shared: it holds the permissions allowlist and the lint-on-edit hook. Personal overrides go in `.claude/settings.local.json` and `CLAUDE.local.md`, which are both gitignored.
+- `.claude/settings.json` is shared: it holds the permissions allowlist and the lint-on-edit hook. The allowlist saves prompts for routine commands. It is not a security boundary, because the allowed scripts run code from the repository. The `.env*` deny rules block only Claude's Read tool, so they are best-effort. Personal overrides go in `.claude/settings.local.json` and `CLAUDE.local.md`, which are both gitignored.
 - `.claude/rules/*.md` hold rules that load only when Claude works on matching paths.

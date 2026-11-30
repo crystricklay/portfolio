@@ -20,7 +20,8 @@ content/*.ts ──validate──▶ lib/ (pure model) ──▶ components/scen
 | Path | Responsibility |
 |---|---|
 | `app/` | App Router routes. `(apiary)/layout.tsx` hosts the canvas. `page.tsx` files are the overlays: `/` intro, `/hives/[slug]/` hive panel, `/list/` full 2D view. Also `sitemap.ts` and metadata. |
-| `components/` | DOM overlays (panels, dock, header) and `Experience.tsx`, the client boundary that loads the scene. |
+| `components/Experience.tsx` | The client boundary that loads the scene. |
+| `components/ui/` | DOM overlays: header, intro card, hive panel and detail, dock, list view, contact dialog. |
 | `components/scene/` | React Three Fiber scene: hives, frames, comb, bees, meadow, lights, camera. Client only. Path-scoped rules: [`.claude/rules/scene.md`](../.claude/rules/scene.md). |
 | `content/` | Typed, publishable data: `hives.ts`, `skills.ts`, `profile.ts`, `beeVerses.ts`, `types.ts`. |
 | `lib/` | Pure, unit-tested logic: layout, metrics, routes, quality detection, content validation, config, design tokens. |
@@ -42,7 +43,7 @@ content/*.ts ──validate──▶ lib/ (pure model) ──▶ components/scen
 ## Content → model → scene
 
 1. `content/*.ts` holds typed data only. It is public, so it holds nothing that is not meant to be published.
-2. `lib/validateContent.ts` checks it: unique slugs, known skill ids, chronological tiers and so on. A unit test fails the build on any violation.
+2. `lib/validateContent.ts` checks it: unique slugs, known skill ids, chronological tiers and so on. `lib/validateContent.test.ts` runs it, so `npm test` fails on any violation, in CI and in the release workflow. `next build` itself does not validate.
 3. Pure derivations in `lib/`:
    - `hexLayout.ts` places the hives on a chronological hex spiral.
    - `hiveMetrics.ts` derives height from active months (overlaps count once), tier splits and monograms.
@@ -70,8 +71,8 @@ content/*.ts ──validate──▶ lib/ (pure model) ──▶ components/scen
 
 | Tier | When | Rendering |
 |---|---|---|
-| `high` | Capable GPU | Full materials, bloom, DPR up to 2 |
-| `medium` | Mobile, or a runtime downgrade | Half-resolution transmission, no anisotropy or clearcoat |
+| `high` | Capable GPU | Full materials, bloom (`Effects`), 45 bees, DPR up to 2 |
+| `medium` | Mobile, or a runtime downgrade | Half-resolution transmission, no anisotropy, clearcoat or bloom, 20 bees, DPR up to 1.5 |
 | `low` | No WebGL2 or a software renderer | Inline list fallback with a "Try 3D anyway" button |
 
 - `?quality=high|medium|low` pins the tier. E2E tests use `?quality=medium`, because CI Chromium renders with SwiftShader.

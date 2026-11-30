@@ -4,10 +4,19 @@ Use this for any change under `components/scene/`, `lib/tokens.ts` or the lighti
 
 ## Capture
 
+Capture the baseline from a clean `main` worktree, so neither your uncommitted files nor a running dev server get in the way:
+
 ```bash
-npm run dev                                   # http://localhost:3000/portfolio/
-git stash && node scripts/shots.mjs /tmp/shots-before && git stash pop
+# Baseline: main in a separate worktree, on another port
+git worktree add ../portfolio-main main
+(cd ../portfolio-main && npm ci && npx next dev -p 3001)      # leave running
+node scripts/shots.mjs /tmp/shots-before http://localhost:3001/portfolio/
+
+# Your change
+npm run dev                                                    # :3000
 node scripts/shots.mjs /tmp/shots-after
+
+git worktree remove ../portfolio-main                          # when done
 ```
 
 - `scripts/shots.mjs` drives headless Chrome on the real GPU (ANGLE Metal on macOS).

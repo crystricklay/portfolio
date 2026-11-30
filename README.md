@@ -9,7 +9,7 @@ nvm use        # Node 24, from .nvmrc
 npm ci && npm run dev
 ```
 
-Open [http://localhost:3000/portfolio/](http://localhost:3000/portfolio/). The apiary needs WebGL 2. The list opens automatically on unsupported devices. For local rendering diagnostics, use `?quality=medium`.
+Open [http://localhost:3000/portfolio/](http://localhost:3000/portfolio/). The apiary needs WebGL 2. On unsupported devices the home page shows the full list inline, with an option to try 3D anyway. For local rendering diagnostics, use `?quality=medium`.
 
 If npm reports `EACCES` under `~/.npm`, install using a writable temporary cache.
 

@@ -38,6 +38,7 @@ npm run verify         # everything, in CI order
 - **Static export only.** No route handlers, middleware, ISR or image optimisation. `cacheComponents` stays off, because it conflicts with `dynamicParams = false` on `/hives/[slug]`. Use `withBase()` (`lib/config.ts`) only for raw `/public` URLs, because `next/link` and the router add the base path themselves.
 - **The URL is the selection state.** The open hive comes from `usePathname()` (`lib/routes.ts`), and opening or closing a hive is `router.push`. Never mirror it into `state/store.ts`, which holds only transient UI state.
 - **Content stays pure data.** Typed `content/*.ts` is validated by `lib/validateContent.ts`, which a unit test enforces. Everything geometric is derived by pure, unit-tested functions in `lib/`. Add tests there for behaviour changes.
+- **Quality and motion.** `?quality=high|medium|low` pins a tier. E2E tests rely on `?quality=medium`, because CI renders with SwiftShader. Reduced motion uses `frameloop="demand"`, so every GSAP tween, in the scene or in the overlays, must call `invalidate()`.
 - **No runtime CDN fetches.** All assets are self-hosted in `public/`. New logos and icons go through `python3 -I scripts/normalize-logo.py`.
 - **Design tokens** live only in `lib/tokens.ts`. They become CSS variables and are imported by three.js. Ice blue is the UI accent.
 - **Strict `react-hooks` lint.** Don't mutate `useThree` values in render or effects (use `get()`), don't call `setState` directly in effects, and don't reassign closure variables in render callbacks.

@@ -5,7 +5,7 @@
 
 ## Context
 
-A personal portfolio needs free, low-maintenance hosting and shareable URLs for every hive. The content changes rarely, and only through commits. SPEC §2 and §11.1 fix the hosting at `https://<user>.github.io/portfolio/`.
+A personal portfolio needs free, low-maintenance hosting and shareable URLs for every hive. The content changes rarely, and only through commits. SPEC §2 and §11 (item 1) fix the hosting at `https://<user>.github.io/portfolio/`.
 
 ## Options considered
 
