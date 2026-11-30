@@ -15,6 +15,7 @@ describe('apiary model', () => {
 
   it('marks ongoing entries as current and makes tier heights add up', () => {
     expect(apiary.filter((h) => h.current).map((h) => h.hive.slug).sort()).toEqual(['kpi', 'veni']);
+    expect(apiary.filter((h) => h.currentWorkplace).map((h) => h.hive.slug)).toEqual(['veni']);
     for (const h of apiary) expect(h.tierHeights.reduce((a, b) => a + b, 0)).toBeCloseTo(h.height);
   });
 

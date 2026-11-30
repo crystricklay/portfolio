@@ -2,7 +2,7 @@
 
 import { useGSAP } from '@gsap/react';
 import { Html } from '@react-three/drei';
-import { useThree } from '@react-three/fiber';
+import { useThree, type ThreeEvent } from '@react-three/fiber';
 import gsap from 'gsap';
 import { Suspense, useMemo, useRef } from 'react';
 import type { Group, Mesh } from 'three';
@@ -14,9 +14,9 @@ import { hiveEnd, hiveStart } from '@/lib/hiveMetrics';
 import { tokens } from '@/lib/tokens';
 import { Frame } from './Frame';
 import { hexPrism } from './hexGeometry';
-import { COS30, PLINTH_HEIGHT, frameLiftPose, frameSize, framesInZ, hiveTop } from './layout';
+import { CAP_COLLAR_HEIGHT, CAP_CROWN_HEIGHT, COS30, PLINTH_HEIGHT, PLINTH_SCALE, framesInZ, hiveCapHeight, hiveTop, presentedFrame, type PresentedFrame } from './layout';
 import { Logo } from './Logo';
-import { accentGlow, anodised, brushedMetal, glassMaterial, pedestal, stone } from './materials';
+import { anodised, brushedMetal, contactShadowGeometry, contactShadowMaterial, glassMaterial, hiveFootMaterial, hiveLightMaterial, paleInlay, pedestal, stone, workplaceTrim } from './materials';
 import { Nameplate } from './Nameplate';
 import styles from './scene.module.css';
 
@@ -25,14 +25,15 @@ const BAND = 0.018;
 
 export interface HiveState {
   selected: boolean;
-  /** Another hive is open: this one sinks below the floor to leave a clean stage. */
-  offstage: boolean;
+  /** Another hive is open: only this hive's lid stays above the floor. */
+  lowered: boolean;
   hovered: boolean;
   focused: boolean;
   /** Linked to the active skill. */
   highlighted: boolean;
   selectedTier: number;
-  hoveredFrame: number | null;
+  selectedFrame: number | null;
+  frameFocused: boolean;
 }
 
 interface HiveProps extends HiveState {
@@ -40,7 +41,7 @@ interface HiveProps extends HiveState {
   reducedMotion: boolean;
   onSelect: (slug: string) => void;
   onHover: (slug: string | null) => void;
-  onHoverFrame: (index: number | null) => void;
+  onToggleFrameFocus: (slug: string, index: number) => void;
 }
 
 interface TierLayout {
@@ -50,6 +51,7 @@ interface TierLayout {
   height: number;
   frost: number;
   frames: string[];
+  frame: PresentedFrame;
 }
 
 function yearSpan(model: HiveModel) {
@@ -58,25 +60,29 @@ function yearSpan(model: HiveModel) {
   return end ? (end === start ? start : `${start} – ${end}`) : `${start} – now`;
 }
 
-export function Hive({ model, selected, offstage, hovered, focused, highlighted, selectedTier, hoveredFrame, reducedMotion, onSelect, onHover, onHoverFrame }: HiveProps) {
-  const { hive, radius, tierHeights, current, position, facing } = model;
+export function Hive({ model, selected, lowered, hovered, focused, highlighted, selectedTier, selectedFrame, frameFocused, reducedMotion, onSelect, onHover, onToggleFrameFocus }: HiveProps) {
+  const { hive, radius, tierHeights, currentWorkplace, position, facing } = model;
   const invalidate = useThree((s) => s.invalidate);
-  const root = useRef<Group>(null);
+  const descent = useRef<Group>(null);
+  const body = useRef<Group>(null);
   const lift = useRef<Group>(null);
   const ring = useRef<Mesh>(null);
   const frameRefs = useRef<(Group | null)[][]>([]);
+  const extendedFrame = useRef<Group | null>(null);
 
-  const plinthR = radius * 1.16;
+  const plinthR = radius * PLINTH_SCALE;
+  const university = hive.type === 'university';
   const tiers = useMemo<TierLayout[]>(
     () =>
       tierHeights.map((h, i) => ({
         index: i,
         y: PLINTH_HEIGHT + tierHeights.slice(0, i).reduce((a, b) => a + b, 0),
         height: h,
-        frost: Math.min(0.16, (h - BAND) * 0.16),
+        frost: Math.min(university ? 0.21 : 0.14, (h - BAND) * (university ? 0.21 : 0.14)),
         frames: hive.tiers[i].frames,
+        frame: presentedFrame(radius, tierHeights, i),
       })),
-    [tierHeights, hive.tiers],
+    [tierHeights, hive.tiers, radius, university],
   );
   const top = hiveTop(tierHeights);
 
@@ -85,28 +91,27 @@ export function Hive({ model, selected, offstage, hovered, focused, highlighted,
   const tween = { onUpdate: invalidate, onComplete: invalidate, overwrite: 'auto' as const };
 
   useGSAP(() => {
-    const g = root.current;
-    if (!g) return;
-    // Offstage hives are hidden once they are below the floor, so they cost nothing while another
-    // hive is open (they would still render, including in the transmission pass).
-    if (!offstage) g.visible = true;
-    gsap.to(g.position, {
-      y: offstage ? -(top + 0.6) : 0,
+    const moving = descent.current;
+    const bodyGroup = body.current;
+    if (!moving || !bodyGroup) return;
+    // Keep the lid interactive and skip glass and frame draws once the body is underground.
+    if (!lowered) bodyGroup.visible = true;
+    gsap.to(moving.position, {
+      y: lowered ? -top : 0,
       duration: 0.9 * duration,
-      delay: offstage ? 0 : 0.25 * duration,
       ease: 'power3.inOut',
       ...tween,
       onComplete: () => {
-        g.visible = !offstage;
+        bodyGroup.visible = !lowered;
         invalidate();
       },
     });
-  }, { dependencies: [offstage, duration, top] });
+  }, { dependencies: [lowered, duration, top] });
 
   useGSAP(() => {
     if (!lift.current) return;
-    gsap.to(lift.current.position, { y: (hovered || focused) && !selected ? 0.1 : 0, duration: 0.45 * duration, ease: 'power3.out', ...tween });
-  }, { dependencies: [hovered, focused, selected, duration] });
+    gsap.to(lift.current.position, { y: (hovered || focused) && !selected && !lowered ? 0.1 : 0, duration: 0.45 * duration, ease: 'power3.out', ...tween });
+  }, { dependencies: [hovered, focused, selected, lowered, duration] });
 
   useGSAP(() => {
     if (!ring.current) return;
@@ -115,166 +120,172 @@ export function Hive({ model, selected, offstage, hovered, focused, highlighted,
     gsap.to(ring.current.material, { opacity: on ? (selected ? 0.95 : 0.6) : 0, duration: 0.3 * duration, ...tween });
   }, { dependencies: [selected, focused, hovered, highlighted, duration] });
 
-  // Frames: lift straight up out of the hive top, then spread into a shallow arc of cards.
+  // Retract the previous frame before sliding the next one out. Both stay at their tier height.
   useGSAP(() => {
+    const previous = extendedFrame.current;
+    extendedFrame.current = selected && selectedFrame !== null
+      ? frameRefs.current[selectedTier]?.[selectedFrame] ?? null
+      : null;
     tiers.forEach((tier) => {
-      const size = frameSize(radius, tier.height);
       const parkedZ = framesInZ(tier.frames.length, radius);
-      const out = selected && tier.index === selectedTier;
+      const position = tier.frame.position;
       tier.frames.forEach((_, i) => {
         const g = frameRefs.current[tier.index]?.[i];
         if (!g) return;
-        const parkedY = tier.y + tier.height / 2;
-        const pose = frameLiftPose(i, tier.frames.length, size, top);
-        const tl = gsap.timeline({ defaults: { ease: 'power3.inOut', ...tween } });
-        if (out) {
-          tl.to(g.position, { x: 0, z: parkedZ[i], y: pose.y, duration: 0.55 * duration, delay: i * 0.05 * duration })
-            .to(g.position, { x: pose.x, z: pose.z, duration: 0.5 * duration })
-            .to(g.rotation, { y: pose.rotY, duration: 0.5 * duration }, '<');
-        } else {
-          tl.to(g.rotation, { y: 0, duration: 0.35 * duration })
-            .to(g.position, { x: 0, z: parkedZ[i], duration: 0.35 * duration }, '<')
-            .to(g.position, { y: parkedY, duration: 0.5 * duration });
-        }
+        const out = g === extendedFrame.current;
+        if (!out && g.position.x === 0 && g.position.z === parkedZ[i] && !gsap.isTweening(g.position)) return;
+        gsap.to(g.position, {
+          x: out ? position.x : 0,
+          z: out ? position.z : parkedZ[i],
+          duration: (out ? 0.48 : 0.26) * duration,
+          delay: out && previous && previous !== g ? 0.26 * duration : 0,
+          ease: 'power2.inOut',
+          ...tween,
+          overwrite: true,
+        });
       });
     });
-  }, { dependencies: [selected, selectedTier, duration] });
+  }, { dependencies: [selected, selectedTier, selectedFrame, duration, tiers, radius] });
 
-  // Hover only nudges the hovered frame up; it must not restart the lift timelines above.
-  useGSAP(() => {
-    if (!selected) return;
-    const tier = tiers[selectedTier];
-    if (!tier) return;
-    const size = frameSize(radius, tier.height);
-    tier.frames.forEach((_, i) => {
-      const g = frameRefs.current[tier.index]?.[i];
-      if (!g) return;
-      const pose = frameLiftPose(i, tier.frames.length, size, top);
-      gsap.to(g.position, { y: pose.y + (hoveredFrame === i ? 0.07 : 0), duration: 0.2 * duration, ease: 'power2.out', ...tween });
-    });
-  }, { dependencies: [hoveredFrame] });
+  const actions = {
+    onClick: (event: ThreeEvent<MouseEvent>) => {
+      event.stopPropagation();
+      onHover(null);
+      document.body.style.cursor = '';
+      onSelect(hive.slug);
+    },
+    onPointerOver: (event: ThreeEvent<PointerEvent>) => {
+      event.stopPropagation();
+      onHover(hive.slug);
+      document.body.style.cursor = 'pointer';
+    },
+    onPointerOut: () => {
+      onHover(null);
+      document.body.style.cursor = '';
+    },
+  };
 
-  const plateWidth = plinthR * 0.9; // a regular hexagon's face is as wide as its radius
   return (
-    <group ref={root} position={position} rotation-y={facing} name={`hive-${hive.slug}`}>
+    <group position={position} rotation-y={facing} name={`hive-${hive.slug}`}>
+      <mesh
+        geometry={contactShadowGeometry}
+        material={contactShadowMaterial}
+        position-y={0.004}
+        scale={plinthR * 3.35}
+        dispose={null}
+      />
       <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={0.006} scale={0.7}>
         <ringGeometry args={[plinthR * 1.12, plinthR * 1.2, 6, 1, HEX_TURN]} />
         <meshBasicMaterial color={tokens.accent} transparent opacity={0} toneMapped={false} depthWrite={false} />
       </mesh>
 
-      <group
-        ref={lift}
-        onClick={(e) => {
-          // three's raycaster ignores `visible`, so hidden offstage hives must not react.
-          if (offstage) return;
-          e.stopPropagation();
-          onSelect(hive.slug);
-        }}
-        onPointerOver={(e) => {
-          if (offstage) return;
-          e.stopPropagation();
-          onHover(hive.slug);
-          document.body.style.cursor = 'pointer';
-        }}
-        onPointerOut={() => {
-          onHover(null);
-          document.body.style.cursor = '';
-        }}
-      >
-        {/* Gallery pedestal with the nameplate on its front face */}
-        <mesh geometry={hexPrism(plinthR, PLINTH_HEIGHT, 0.03)} material={hive.type === 'university' ? stone : pedestal} castShadow receiveShadow />
-        <group position={[0, PLINTH_HEIGHT * 0.5, plinthR * COS30 + 0.004]}>
-          <Nameplate title={hive.shortName ?? hive.name} meta={yearSpan(model)} width={plateWidth} height={PLINTH_HEIGHT * 0.7} />
+      <group ref={descent}>
+        <mesh
+          geometry={contactShadowGeometry}
+          material={hiveFootMaterial}
+          position-y={0.008}
+          scale={plinthR * 2.75}
+          dispose={null}
+        />
+        <group ref={lift}>
+          <group ref={body} {...(lowered ? undefined : actions)}>
+            <mesh geometry={hexPrism(plinthR, PLINTH_HEIGHT, 0.03)} material={university ? stone : pedestal} />
+            <mesh position-y={PLINTH_HEIGHT + BAND + 0.004} rotation-x={-Math.PI / 2} material={hiveLightMaterial}>
+              <ringGeometry args={[radius * 0.982, radius * 1.048, 6]} />
+            </mesh>
+
+            {tiers.map((tier) => {
+              const g0 = tier.y + BAND;
+              const clearH = tier.height - BAND - 2 * tier.frost;
+              const activeIndex = selected && tier.index === selectedTier ? selectedFrame : null;
+              const parkedZ = framesInZ(tier.frames.length, radius);
+              return (
+                <group key={tier.index}>
+                  <mesh position-y={tier.y} geometry={hexPrism(radius * 1.02, BAND, 0.006)} material={university ? stone : brushedMetal} />
+                  <mesh position-y={g0} geometry={hexPrism(radius, tier.frost, 0.012)} material={glassMaterial(hive.type, true)} />
+                  <mesh position-y={g0 + tier.frost} geometry={hexPrism(radius, clearH, 0.02)} material={glassMaterial(hive.type, false)} />
+                  <mesh position-y={g0 + tier.frost + clearH} geometry={hexPrism(radius, tier.frost, 0.012)} material={glassMaterial(hive.type, true)} />
+                  {tier.frames.map((frame, i) => (
+                    <Frame
+                      key={frame}
+                      ref={(g) => {
+                        (frameRefs.current[tier.index] ??= [])[i] = g;
+                      }}
+                      initial={[0, tier.frame.position.y, parkedZ[i]]}
+                      size={tier.frame.size}
+                      extended={activeIndex === i}
+                      inscription={activeIndex === i && frameFocused ? frame : undefined}
+                      onClick={activeIndex === i ? (e) => {
+                        e.stopPropagation();
+                        onToggleFrameFocus(hive.slug, i);
+                      } : undefined}
+                    />
+                  ))}
+                </group>
+              );
+            })}
+          </group>
+
+          <group {...actions}>
+            <Cap model={model} y={top} />
+          </group>
+
+          {hovered && !selected && (
+            <Html position={[0, top + hiveCapHeight(hive.type) + 0.32, 0]} center className={styles.label} zIndexRange={[3, 0]}>
+              <strong>{hive.name}</strong>
+              <span>
+                {currentWorkplace ? 'Current workplace' : HIVE_TYPE_LABEL[hive.type]} · {formatPeriod(hiveStart(hive), hiveEnd(hive))}
+              </span>
+            </Html>
+          )}
         </group>
-
-        {tiers.map((tier) => {
-          const g0 = tier.y + BAND;
-          const clearH = tier.height - BAND - 2 * tier.frost;
-          const out = selected && tier.index === selectedTier;
-          return (
-            <group key={tier.index}>
-              <mesh position-y={tier.y} geometry={hexPrism(radius * 1.02, BAND, 0.006)} material={brushedMetal} />
-              <mesh position-y={g0} geometry={hexPrism(radius, tier.frost, 0.012)} material={glassMaterial(hive.type, true)} />
-              <mesh position-y={g0 + tier.frost} geometry={hexPrism(radius, clearH, 0.02)} material={glassMaterial(hive.type, false)} castShadow />
-              <mesh position-y={g0 + tier.frost + clearH} geometry={hexPrism(radius, tier.frost, 0.012)} material={glassMaterial(hive.type, true)} />
-              {tier.frames.map((frame, i) => (
-                <Frame
-                  key={frame}
-                  ref={(g) => {
-                    (frameRefs.current[tier.index] ??= [])[i] = g;
-                  }}
-                  initial={[0, tier.y + tier.height / 2, framesInZ(tier.frames.length, radius)[i]]}
-                  size={frameSize(radius, tier.height)}
-                  highlighted={out && hoveredFrame === i}
-                  detailed={out}
-                  onPointerOver={(e) => {
-                    if (!out) return;
-                    e.stopPropagation();
-                    onHoverFrame(i);
-                  }}
-                  onPointerOut={() => {
-                    if (out) onHoverFrame(null);
-                  }}
-                />
-              ))}
-            </group>
-          );
-        })}
-
-        <Cap type={hive.type} radius={radius} y={top} current={current} />
-
-        {hive.logo && (
-          <Suspense fallback={null}>
-            <group position-y={top + capHeight(hive.type) + 0.001} rotation-x={-Math.PI / 2}>
-              <Logo url={withBase(hive.logo)} size={radius * 1.05} material={hive.type === 'project' ? brushedMetal : anodised} />
-            </group>
-          </Suspense>
-        )}
-
-        {hovered && !selected && (
-          <Html position={[0, top + 0.6, 0]} center className={styles.label} zIndexRange={[3, 0]}>
-            <strong>{hive.name}</strong>
-            <span>
-              {HIVE_TYPE_LABEL[hive.type]} · {formatPeriod(hiveStart(hive), hiveEnd(hive))}
-            </span>
-          </Html>
-        )}
       </group>
     </group>
   );
 }
 
-function capHeight(type: HiveModel['hive']['type']) {
-  return type === 'university' ? 0.2 : type === 'project' ? 0.03 : 0.07;
-}
+function Cap({ model, y }: { model: HiveModel; y: number }) {
+  const { hive, radius, currentWorkplace } = model;
+  const university = hive.type === 'university';
+  const project = hive.type === 'project';
+  const collar = CAP_COLLAR_HEIGHT;
+  const crown = CAP_CROWN_HEIGHT[hive.type];
+  const collarRadius = radius * (project ? 1 : 1.055);
+  const logoY = project ? collar : hiveCapHeight(hive.type);
+  const logoMaterial = university || currentWorkplace ? anodised : paleInlay;
 
-function Cap({ type, radius, y, current }: { type: HiveModel['hive']['type']; radius: number; y: number; current: boolean }) {
-  const glow = current && <mesh position-y={y} geometry={hexPrism(radius * 1.035, 0.012, 0.004)} material={accentGlow} />;
-  if (type === 'project') {
-    return (
-      <group>
-        {glow}
-        <mesh position-y={y + 0.015} rotation-x={Math.PI / 2} rotation-z={HEX_TURN} material={brushedMetal}>
-          <torusGeometry args={[radius, 0.02, 6, 6]} />
-        </mesh>
-      </group>
-    );
-  }
-  if (type === 'university') {
-    return (
-      <group>
-        {glow}
-        <mesh position-y={y + 0.012} geometry={hexPrism(radius * 1.06, 0.06, 0.012)} material={stone} castShadow />
-        <mesh position-y={y + 0.072 + 0.065} rotation-y={HEX_TURN} material={stone} castShadow>
-          <cylinderGeometry args={[radius * 0.62, radius, 0.13, 6]} />
-        </mesh>
-      </group>
-    );
-  }
   return (
-    <group>
-      {glow}
-      <mesh position-y={y + 0.012} geometry={hexPrism(radius * 1.06, 0.058, 0.014)} material={brushedMetal} castShadow />
+    <group position-y={y}>
+      <mesh geometry={hexPrism(collarRadius, collar, 0.016)} material={university ? stone : brushedMetal} />
+      <group position={[0, collar / 2, collarRadius * COS30 + 0.004]}>
+        <Nameplate
+          title={hive.shortName ?? hive.name}
+          meta={currentWorkplace ? 'Current workplace' : yearSpan(model)}
+          width={collarRadius * 0.94}
+          height={collar * 0.85}
+          currentWorkplace={currentWorkplace}
+        />
+      </group>
+
+      {university ? (
+        <mesh position-y={collar + crown / 2} rotation-y={HEX_TURN} material={stone}>
+          <cylinderGeometry args={[radius * 0.76, radius * 1.13, crown, 6]} />
+        </mesh>
+      ) : project ? (
+        <mesh position-y={collar + crown / 2} rotation-x={Math.PI / 2} rotation-z={HEX_TURN} material={brushedMetal}>
+          <torusGeometry args={[radius, crown / 2, 6, 6]} />
+        </mesh>
+      ) : (
+        <mesh position-y={collar} geometry={hexPrism(radius * 1.13, crown, 0.014)} material={currentWorkplace ? workplaceTrim : brushedMetal} />
+      )}
+
+      {hive.logo && (
+        <Suspense fallback={null}>
+          <group position-y={logoY + 0.001} rotation-x={-Math.PI / 2}>
+            <Logo url={withBase(hive.logo)} size={radius * (university ? 0.91 : 1.05)} material={logoMaterial} />
+          </group>
+        </Suspense>
+      )}
     </group>
   );
 }

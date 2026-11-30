@@ -1,14 +1,14 @@
 /**
  * Design tokens shared by CSS (injected as custom properties in the root layout) and the three.js scene.
- * No yellow anywhere: one cool accent, everything else neutral.
+ * Ice blue is the UI accent. Warm light and metallic finishes are local to the scene.
  */
 export const tokens = {
   accent: '#a8dcf0',
   /** Darker accent for text/focus rings on light glass panels (AA on #f4f6f8). */
   accentInk: '#1f5f78',
-  bgTop: '#e9edf1',
-  bgBottom: '#c9d1d9',
-  fog: '#d7dde3',
+  bgTop: '#edf5fa',
+  bgBottom: '#c0d1df',
+  fog: '#cfdee8',
   ink: '#151a1f',
   inkMuted: '#4c5864',
   glass: '#f4f6f8',

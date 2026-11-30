@@ -1,8 +1,9 @@
 'use client';
 
-import { ContactShadows, Environment, Lightformer, PerformanceMonitor } from '@react-three/drei';
+import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
+import { MEADOW } from '@/lib/apiary';
 import { apiary, meadow } from '@/lib/content';
 import { downgrade, type Quality } from '@/lib/quality';
 import { tokens } from '@/lib/tokens';
@@ -11,10 +12,12 @@ import { Bees } from './Bees';
 import { CameraRig } from './CameraRig';
 import { Effects } from './Effects';
 import { Hive } from './Hive';
-import { frameSize } from './layout';
-import { applyQualityToMaterials } from './materials';
+import { presentedFrame } from './layout';
+import { applyQualityToMaterials, warmLight } from './materials';
 import { Meadow } from './Meadow';
 import { SkillLinks } from './SkillLinks';
+
+const FLOOR_RADIUS = MEADOW.outerRadius + 0.95;
 
 interface SceneProps {
   selectedSlug: string | null;
@@ -37,10 +40,11 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
   const activeSkill = useApiary((s) => s.activeSkill);
   const hoveredSkill = useApiary((s) => s.hoveredSkill);
   const tierBySlug = useApiary((s) => s.tierBySlug);
-  const hoveredFrame = useApiary((s) => s.hoveredFrame);
+  const selectedFrame = useApiary((s) => selectedSlug ? s.frameBySlug[selectedSlug] ?? 0 : null);
+  const inspectedFrame = useApiary((s) => selectedSlug && s.frameFocusSlug === selectedSlug ? s.frameBySlug[selectedSlug] : null);
   const resetSignal = useApiary((s) => s.resetToken);
   const setHovered = useApiary((s) => s.setHovered);
-  const setHoveredFrame = useApiary((s) => s.setHoveredFrame);
+  const toggleFrameFocus = useApiary((s) => s.toggleFrameFocus);
   const setHoveredSkill = useApiary((s) => s.setHoveredSkill);
   const setActiveSkill = useApiary((s) => s.setActiveSkill);
 
@@ -62,7 +66,7 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
     };
   }, [getThree, setSceneReady]);
 
-  // Full-resolution refraction keeps the glass crisp; the medium tier saves elsewhere (DPR, shadows, bees).
+  // Full-resolution refraction keeps the glass crisp; the medium tier reduces DPR and bee density.
   useEffect(() => {
     getThree().gl.transmissionResolutionScale = quality === 'high' ? 1 : 0.5;
     applyQualityToMaterials(quality);
@@ -72,8 +76,8 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
   const tierOf = (slug: string) => tierBySlug[slug] ?? apiary.find((h) => h.hive.slug === slug)!.hive.tiers.length - 1;
   const skill = hoveredSkill ?? activeSkill;
   const hoveredHive = hoveredSlug ? (apiary.find((h) => h.hive.slug === hoveredSlug) ?? null) : null;
-  // Trails for the selected hive would cut through the close-up, so only hover shows them.
-  const linkHive = skill ? null : hoveredHive;
+  // Hovering a lowered lid is for navigation. Its old tower height would leave trails floating.
+  const linkHive = skill || selected ? null : hoveredHive;
 
   const { lit, pairs } = useMemo(() => {
     if (skill) {
@@ -81,7 +85,7 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
       if (!flower) return { lit: new Set<string>(), pairs: [] };
       return {
         lit: new Set([skill]),
-        pairs: apiary.filter((h) => h.hive.skills.includes(skill)).map((hive) => ({ hive, flower })),
+        pairs: apiary.filter((h) => (!selected || h === selected) && h.hive.skills.includes(skill)).map((hive) => ({ hive, flower })),
       };
     }
     if (linkHive) {
@@ -91,14 +95,11 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
       };
     }
     return { lit: new Set<string>(), pairs: [] };
-  }, [skill, linkHive]);
+  }, [skill, linkHive, selected]);
 
   const selectedTier = selected ? tierOf(selected.hive.slug) : 0;
-  const frames = useMemo(
-    () =>
-      selected
-        ? { count: selected.hive.tiers[selectedTier].frames.length, size: frameSize(selected.radius, selected.tierHeights[selectedTier]) }
-        : { count: 0, size: { width: 0, height: 0 } },
+  const frame = useMemo(
+    () => selected ? presentedFrame(selected.radius, selected.tierHeights, selectedTier) : null,
     [selected, selectedTier],
   );
 
@@ -116,29 +117,26 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
         ))}
         <Lightformer form="rect" intensity={1.4} position={[0, 4, 11]} scale={[0.6, 10, 1]} />
         <Lightformer form="rect" intensity={1.2} position={[0, 4, -11]} rotation-y={Math.PI} scale={[12, 3, 1]} />
+        <Lightformer form="rect" color={warmLight} intensity={2} position={[0, 0.55, 8]} scale={[14, 0.9, 1]} />
         <Lightformer form="ring" intensity={0.5} color={tokens.accent} position={[-6, 6, -8]} scale={4} />
       </Environment>
-      <hemisphereLight args={['#ffffff', '#c9ccd0', 0.55]} />
-      <directionalLight position={[-4, 9, 6]} intensity={1.15} />
-      <directionalLight position={[6, 3, -8]} intensity={0.6} color="#dfe9f0" />
+      <hemisphereLight args={['#ffffff', '#bdcdd8', 0.55]} />
+      <directionalLight position={[-4, 9, 6]} intensity={1.15} color="#fff8f3" />
+      <directionalLight position={[6, 3, -8]} intensity={0.6} color="#d2eafa" />
+      <directionalLight position={[1, -1, 5]} intensity={0.3} color={warmLight} />
 
-      <mesh rotation-x={-Math.PI / 2} name="ground" receiveShadow>
+      <mesh position-y={-0.115} rotation-x={-Math.PI / 2} name="ground">
         <circleGeometry args={[70, 96]} />
         <meshStandardMaterial color={tokens.fog} roughness={1} />
       </mesh>
-      {/* Soft contact shadows that fade out towards their edges (no visible plane border).
-          Rendered once on the medium tier; bees are on another layer and never smear. */}
-      <ContactShadows
-        position-y={0.003}
-        scale={28}
-        blur={2.8}
-        far={2.4}
-        opacity={0.42}
-        color="#3d464e"
-        resolution={quality === 'high' ? 1024 : 512}
-        frames={quality === 'high' ? Infinity : 1}
-      />
-
+      <mesh position-y={-0.05} name="gallery-floor">
+        <cylinderGeometry args={[FLOOR_RADIUS, FLOOR_RADIUS, 0.1, 96]} />
+        <meshStandardMaterial color="#c2d4e5" roughness={0.57} metalness={0.1} />
+      </mesh>
+      <mesh position-y={0.002} rotation-x={-Math.PI / 2}>
+        <ringGeometry args={[FLOOR_RADIUS - 0.13, FLOOR_RADIUS - 0.105, 96]} />
+        <meshBasicMaterial color="#e8f1f7" opacity={0.62} transparent depthWrite={false} />
+      </mesh>
       <group>
         {apiary.map((model) => {
           const slug = model.hive.slug;
@@ -147,16 +145,17 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
               key={slug}
               model={model}
               selected={slug === selectedSlug}
-              offstage={!!selectedSlug && slug !== selectedSlug}
+              lowered={!!selected && model !== selected}
               hovered={slug === hoveredSlug}
               focused={slug === focusedSlug}
               highlighted={!!skill && model.hive.skills.includes(skill)}
               selectedTier={tierOf(slug)}
-              hoveredFrame={slug === selectedSlug ? hoveredFrame : null}
+              selectedFrame={slug === selectedSlug ? selectedFrame : null}
+              frameFocused={slug === selectedSlug && inspectedFrame !== null}
               reducedMotion={reducedMotion}
               onSelect={onSelect}
               onHover={setHovered}
-              onHoverFrame={setHoveredFrame}
+              onToggleFrameFocus={toggleFrameFocus}
             />
           );
         })}
@@ -170,13 +169,20 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
         onHoverSkill={setHoveredSkill}
         onToggleSkill={(id) => setActiveSkill(activeSkill === id ? null : id)}
       />
-      <SkillLinks pairs={pairs} animate={!reducedMotion} />
-      {!prefersReducedMotion && <Bees hives={apiary} flowers={meadow} count={quality === 'high' ? 45 : 20} frozenTime={shot ? 3.2 : undefined} />}
+      <SkillLinks pairs={pairs} />
+      <Bees
+        hives={apiary}
+        flowers={meadow}
+        count={quality === 'high' && !prefersReducedMotion ? 45 : 20}
+        frozenTime={reducedMotion ? 3.2 : undefined}
+        view={paused ? 'list' : selectedSlug ?? 'overview'}
+      />
       {shot && <ShotReadySignal />}
 
       <CameraRig
         selected={selected}
-        frames={frames}
+        frame={frame}
+        inspectedFrame={inspectedFrame}
         introActive={introActive}
         resetSignal={resetSignal}
         reducedMotion={reducedMotion}

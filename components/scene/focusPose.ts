@@ -1,47 +1,84 @@
-import { Vector3 } from 'three';
+import { Box3, Vector3 } from 'three';
 import type { HiveModel } from '@/lib/apiary';
-import { hiveTop, liftedBounds, type FrameSize } from './layout';
+import { FRAME_BAR, FRAME_DEPTH, FRAME_LUG_WIDTH, PLINTH_SCALE, frameInscriptionSize, hiveCapHeight, hiveTop, type PresentedFrame } from './layout';
 
-/** Downward pitch of the close-up camera. */
-export const FOCUS_PITCH = (32 * Math.PI) / 180;
+interface Viewport {
+  width: number;
+  height: number;
+}
 
-/**
- * Close-up framing for an open hive: fits the hive plus its lifted frames (see liftedBounds).
- * Desktop: the group sits in the left part of the view (the panel covers the right).
- * Phone: the group sits in the upper band (the panel is a bottom sheet).
- */
-export function focusPose(
-  model: HiveModel,
-  frames: { count: number; size: FrameSize },
-  viewport: { width: number; height: number },
-  fovDeg: number,
-) {
-  const narrow = viewport.width < 720;
-  const aspect = viewport.width / viewport.height;
-  const vHalf = (fovDeg * Math.PI) / 360;
-  const hHalf = Math.atan(Math.tan(vHalf) * aspect);
+export type HiveView = 'hive' | 'frame';
 
-  const b = liftedBounds(frames.count, frames.size, model.radius * 1.16, hiveTop(model.tierHeights));
-  const width = b.maxX - b.minX;
-  const height = b.maxY - b.minY;
+function detailArea({ width, height }: Viewport, view: HiveView) {
+  const narrow = width <= 720;
+  const close = view === 'frame';
+  const stageWidth = narrow ? width : width - 456; // the 440px side sheet and its 16px margin
+  const frameMargin = narrow ? 0.06 : 0.14;
+  const marginX = stageWidth * (close ? frameMargin : 0.08);
+  const header = narrow ? Math.min(106, height * 0.2) : Math.min(90, height * 0.21);
+  // The mobile sheet takes up to 55% of the screen, or 45% while inspecting a frame.
+  const dockHeight = close && height <= 500 ? 16 : Math.min(80, height * 0.17);
+  const footer = narrow ? height * (close ? 0.55 : 0.45) - 16 : height - dockHeight;
+  const stageHeight = Math.max(footer - header, 64);
+  const marginY = Math.min(narrow ? 10 : 40, stageHeight * (close ? 0.07 : 0.12));
+  const top = header + marginY;
+  return {
+    left: marginX,
+    right: stageWidth - marginX,
+    top,
+    bottom: Math.max(top + 32, footer - marginY),
+  };
+}
 
-  const usableW = narrow ? 0.74 : 0.4;
-  const usableH = narrow ? 0.32 : 0.58;
-  const ndcX = narrow ? 0 : -0.3;
-  // Distance at which the group fits; extra margin because the camera looks down at it.
+/** Fits the hive and its side frame, or brings the frame's face close enough to read. */
+export function focusPose(model: HiveModel, frame: PresentedFrame, viewport: Viewport, fovDeg: number, view: HiveView) {
+  const p = frame.position;
+  const halfWidth = (frame.size.width + FRAME_LUG_WIDTH) / 2;
+  const fullHalfHeight = frame.size.height / 2 + FRAME_BAR;
+  // Tight viewports may crop the ends of tall combs so the inscription has room to read.
+  const smallStage = viewport.width <= 720 || viewport.height <= 560;
+  const inscriptionHalfHeight = frameInscriptionSize(frame.size).height / 2 + frame.size.width * 0.12;
+  const halfHeight = view === 'frame' && smallStage ? Math.min(fullHalfHeight, inscriptionHalfHeight) : fullHalfHeight;
+  const bounds = new Box3(
+    new Vector3(p.x - halfWidth, p.y - halfHeight, p.z - FRAME_DEPTH / 2),
+    new Vector3(p.x + halfWidth, p.y + halfHeight, p.z + FRAME_DEPTH / 2),
+  );
+  if (view === 'hive') {
+    const radius = model.radius * PLINTH_SCALE;
+    bounds.expandByPoint(new Vector3(-radius, 0, -radius));
+    bounds.expandByPoint(new Vector3(radius, hiveTop(model.tierHeights) + hiveCapHeight(model.hive.type), radius));
+  }
+
+  const area = detailArea(viewport, view);
+  const ndcX = (area.left + area.right) / viewport.width - 1;
+  const ndcY = 1 - (area.top + area.bottom) / viewport.height;
+  const usableX = (area.right - area.left) / viewport.width;
+  const usableY = (area.bottom - area.top) / viewport.height;
+  const tanY = Math.tan((fovDeg * Math.PI) / 360);
+  const tanX = tanY * viewport.width / viewport.height;
+  const pitch = (view === 'frame' ? 13 : 32) * Math.PI / 180;
+  const sin = Math.sin(pitch);
+  const cos = Math.cos(pitch);
+
+  const half = bounds.getSize(new Vector3()).multiplyScalar(0.5);
+  const vertical = half.y * cos + half.z * sin;
+  const depth = half.y * sin + half.z * cos;
+  // Near corners project larger than far corners. Reserve their maximum depth so all stay in the usable area.
   const distance = Math.max(
-    width / usableW / (2 * Math.tan(hHalf)),
-    height / usableH / (2 * Math.tan(vHalf)),
-    5,
-  ) * 1.08;
+    view === 'frame' ? 2.15 : 5,
+    (half.x / tanX + Math.abs(ndcX) * depth) / usableX + depth,
+    (vertical / tanY + Math.abs(ndcY) * depth) / usableY + depth,
+  );
 
   const front = new Vector3(Math.sin(model.facing), 0, Math.cos(model.facing));
   const right = new Vector3(Math.cos(model.facing), 0, -Math.sin(model.facing));
-  const target = new Vector3(model.position[0], (b.minY + b.maxY) / 2, model.position[2]);
-  target.addScaledVector(right, (b.minX + b.maxX) / 2 - ndcX * distance * Math.tan(hHalf));
-  if (narrow) target.y -= distance * Math.tan(vHalf) * 0.4;
-
-  const offset = front.clone().multiplyScalar(Math.cos(FOCUS_PITCH)).add(new Vector3(0, Math.sin(FOCUS_PITCH), 0));
-  const position = target.clone().addScaledVector(offset, distance);
+  const up = new Vector3(-front.x * sin, cos, -front.z * sin);
+  const center = bounds.getCenter(new Vector3());
+  const target = new Vector3(model.position[0], center.y, model.position[2])
+    .addScaledVector(right, center.x - ndcX * distance * tanX)
+    .addScaledVector(front, center.z)
+    .addScaledVector(up, -ndcY * distance * tanY);
+  const position = target.clone().addScaledVector(front, cos * distance);
+  position.y += sin * distance;
   return { position, target };
 }

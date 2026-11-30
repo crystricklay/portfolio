@@ -1,4 +1,4 @@
-import { Color, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
+import { Color, DataTexture, DoubleSide, LinearFilter, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
 import type { HiveType } from '@/content/types';
 import { tokens } from '@/lib/tokens';
 
@@ -57,13 +57,99 @@ export const anodised = new MeshPhysicalMaterial({
 export const pedestal = new MeshStandardMaterial({ color: '#d9dbdd', roughness: 0.92, metalness: 0 });
 export const stone = new MeshStandardMaterial({ color: '#b9bdc1', roughness: 0.88, metalness: 0 });
 
-/** Comb: soft ceramic wax, neutral (no yellow). */
-export const combWallMaterial = new MeshStandardMaterial({ color: '#f1f0ec', roughness: 0.5, metalness: 0 });
-export const combBackMaterial = new MeshStandardMaterial({ color: '#d5d4cf', roughness: 0.85, metalness: 0, side: DoubleSide });
+export const warmLight = '#ffd39a';
+export const frameMetal = new MeshStandardMaterial({ color: '#718391', metalness: 0.88, roughness: 0.29 });
 
-/** Thin glowing accent (current entries, hover edges). Not tone-mapped so bloom can pick it up. */
-export const accentGlow = new MeshBasicMaterial({ color: new Color(tokens.accent).multiplyScalar(1.6), toneMapped: false });
-export const accentEdge = new MeshBasicMaterial({ color: tokens.accent, toneMapped: true });
+/** Shared light masks work both with and without the post-processing pass. */
+function lightTexture(width: number, height: number, sample: (u: number, v: number) => number) {
+  const pixels = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const offset = (y * width + x) * 4;
+      const value = Math.round(255 * Math.min(1, sample(x / (width - 1), y / (height - 1))));
+      pixels.set([value, value, value, 255], offset);
+    }
+  }
+  const texture = new DataTexture(pixels, width, height);
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Broad, angled reflection from the light in the bottom of the hive. */
+export function combWarmth(u: number, v: number): number {
+  const distance = (v - 0.17 - 0.16 * u) / 0.25;
+  return Math.exp(-distance * distance);
+}
+
+export const combMetalFinish = {
+  metalness: 0.68,
+  roughness: 0.36,
+  envMapIntensity: 1.28,
+  emissive: '#ffb967',
+  emissiveIntensity: 0.52,
+  emissiveMap: lightTexture(24, 64, combWarmth),
+};
+
+export const combWallMaterial = new MeshStandardMaterial({ color: '#edf3f9', roughness: 0.3, metalness: 0.55 });
+export const combBackMaterial = new MeshStandardMaterial({ color: '#c8d2db', ...combMetalFinish, side: DoubleSide });
+
+export const hiveLightMaterial = new MeshBasicMaterial({
+  color: new Color(warmLight).multiplyScalar(2.45),
+  toneMapped: false,
+});
+
+export const flowerFootMaterial = new MeshBasicMaterial({
+  alphaMap: lightTexture(64, 64, (u, v) => {
+    const radius = Math.hypot(u - 0.5, v - 0.5) * 2;
+    const edgeFade = Math.max(0, 1 - radius);
+    const ring = (radius - 0.49) / 0.055;
+    const halo = (radius - 0.49) / 0.24;
+    return 0.18 * edgeFade * edgeFade + 0.18 * Math.exp(-halo * halo) + 0.56 * Math.exp(-ring * ring);
+  }),
+  transparent: true,
+  depthWrite: false,
+  toneMapped: false,
+});
+
+export const workplaceTrim = new MeshStandardMaterial({ color: tokens.accent, metalness: 0.22, roughness: 0.36 });
+export const paleInlay = new MeshPhysicalMaterial({ color: '#e2eaee', metalness: 0.15, roughness: 0.42 });
+
+/** The hexagonal contact shadow fades out under the plinth, without an extra scene render. */
+const shadowSize = 64;
+const shadowPixels = new Uint8Array(shadowSize * shadowSize * 4);
+for (let row = 0; row < shadowSize; row++) {
+  for (let column = 0; column < shadowSize; column++) {
+    const x = Math.abs((column + 0.5) / shadowSize * 2 - 1);
+    const z = Math.abs((row + 0.5) / shadowSize * 2 - 1);
+    const edge = Math.max(z * 2 / Math.sqrt(3), x + z / Math.sqrt(3));
+    const fade = Math.min(1, Math.max(0, (edge - 0.43) / 0.55));
+    shadowPixels[(row * shadowSize + column) * 4 + 1] = Math.round(255 * (1 - fade * fade * (3 - 2 * fade)));
+  }
+}
+const shadowMap = new DataTexture(shadowPixels, shadowSize, shadowSize);
+shadowMap.minFilter = LinearFilter;
+shadowMap.magFilter = LinearFilter;
+shadowMap.needsUpdate = true;
+export const contactShadowGeometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+export const contactShadowMaterial = new MeshBasicMaterial({
+  alphaMap: shadowMap,
+  color: '#526372',
+  opacity: 0.45,
+  transparent: true,
+  depthWrite: false,
+  toneMapped: false,
+});
+
+export const hiveFootMaterial = new MeshBasicMaterial({
+  alphaMap: shadowMap,
+  color: '#ffcf97',
+  opacity: 0.49,
+  transparent: true,
+  depthWrite: false,
+  toneMapped: false,
+});
 
 /**
  * Medium tier (phones, weak GPUs): drop the most expensive per-pixel features. Called whenever the

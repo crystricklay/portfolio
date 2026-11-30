@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { withBase } from '@/lib/config';
 import { profile } from '@/lib/content';
+import { monogramFor } from '@/lib/hiveMetrics';
 import { isListPath, routes } from '@/lib/routes';
 import { useApiary } from '@/state/store';
 import styles from './ui.module.css';
@@ -15,9 +17,14 @@ export function Header() {
   return (
     <header className={styles.header}>
       <Link href={routes.home} className={`glass-panel ${styles.brand}`}>
-        <span className={styles.brandMark} aria-hidden="true" />
-        <span>
-          <strong>{profile.name}</strong>
+        <span className={styles.brandMark} aria-hidden="true">
+          {profile.photo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- reuse the local portrait from the list
+            <img src={withBase(profile.photo)} alt="" width={36} height={36} />
+          ) : monogramFor(profile)}
+        </span>
+        <span className={styles.brandText}>
+          <strong className={styles.brandName}>{profile.name}</strong>
           <span className={styles.brandRole}>{profile.role}</span>
         </span>
       </Link>

@@ -15,6 +15,7 @@ export default function ApiaryCanvas({ paused }: { paused: boolean }) {
   const pathname = usePathname();
   const quality = useApiary((s) => s.quality);
   const reducedMotion = useApiary((s) => s.reducedMotion);
+  const shot = useApiary((s) => s.shot);
   const introDismissed = useApiary((s) => s.introDismissed);
   const setActiveSkill = useApiary((s) => s.setActiveSkill);
   const selectedSlug = hiveSlugFromPath(pathname);
@@ -25,7 +26,6 @@ export default function ApiaryCanvas({ paused }: { paused: boolean }) {
       const s = useApiary.getState();
       s.setHovered(null);
       s.setHoveredSkill(null);
-      s.setHoveredFrame(null);
       document.body.style.cursor = '';
     };
     if (paused) clear();
@@ -44,11 +44,10 @@ export default function ApiaryCanvas({ paused }: { paused: boolean }) {
   return (
     <Canvas
       data-testid="apiary-canvas"
-      frameloop={paused ? 'never' : reducedMotion ? 'demand' : 'always'}
+      frameloop={paused ? 'never' : reducedMotion && !shot ? 'demand' : 'always'}
       dpr={quality === 'high' ? [1, 2] : [1, 1.5]}
       camera={{ fov: 30, near: 0.1, far: 140, position: [0, 12, 23.5] }}
       gl={{ antialias: quality !== 'high', powerPreference: 'high-performance' }}
-      shadows
       onCreated={({ camera, gl, raycaster }) => {
         camera.layers.enable(DECOR_LAYER);
         raycaster.layers.enable(DECOR_LAYER);
@@ -57,7 +56,10 @@ export default function ApiaryCanvas({ paused }: { paused: boolean }) {
       }}
       onPointerMissed={() => {
         setActiveSkill(null);
-        if (selectedSlug) router.push(routes.home, { scroll: false });
+        if (!selectedSlug) return;
+        const state = useApiary.getState();
+        if (state.frameFocusSlug === selectedSlug) state.clearFrameFocus(selectedSlug);
+        else router.push(routes.home, { scroll: false });
       }}
     >
       <Scene selectedSlug={selectedSlug} introActive={!introDismissed && !selectedSlug} quality={quality} onSelect={onSelect} paused={paused} />

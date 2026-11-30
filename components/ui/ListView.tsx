@@ -9,18 +9,16 @@ import { ContactLinks } from './ContactLinks';
 import { LogoMark } from './LogoMark';
 import styles from './ui.module.css';
 
-const CATEGORY_LABEL: Record<SkillCategory, string> = {
-  platform: 'Platforms',
-  framework: 'Frameworks',
-  language: 'Languages',
-  tool: 'Tools',
-  practice: 'Practices',
-};
+const SKILL_GROUPS: { title: string; categories: SkillCategory[] }[] = [
+  { title: 'Platforms', categories: ['platform'] },
+  { title: 'Practices', categories: ['practice'] },
+  { title: 'Programming languages & frameworks', categories: ['language', 'framework'] },
+  { title: 'Tools', categories: ['tool'] },
+];
 
 /** Plain, complete 2D version of the site: reduced-motion / no-WebGL fallback, SEO and quick scanning. */
 export function ListView({ notice }: { notice?: React.ReactNode }) {
   const newestFirst = [...hives].reverse();
-  const categories = Object.keys(CATEGORY_LABEL) as SkillCategory[];
   return (
     <div className={styles.list}>
       {notice}
@@ -50,24 +48,25 @@ export function ListView({ notice }: { notice?: React.ReactNode }) {
             <li key={hive.slug} className="glass-panel">
               <HiveDetail hive={hive} headingLevel={2} />
               <Link className={styles.permalink} href={routes.hive(hive.slug)}>
-                Open the {hive.name} hive
+                View hive in 3D<span className="visually-hidden"> for {hive.name}</span>
+                <span aria-hidden="true">→</span>
               </Link>
             </li>
           ))}
         </ol>
       </section>
 
-      <section aria-labelledby="list-skills">
-        <h2 id="list-skills" className={styles.listHeading}>
+      <section className={styles.resumeCard} aria-labelledby="list-skills">
+        <h2 id="list-skills" className={styles.resumeTitle}>
           Skills
         </h2>
         <div className={styles.skillGroups}>
-          {categories.map((c) => (
-            <div key={c}>
-              <h3>{CATEGORY_LABEL[c]}</h3>
+          {SKILL_GROUPS.map(({ title, categories }) => (
+            <div className={styles.skillGroup} key={title}>
+              <h3>{title}</h3>
               <ul className={styles.tags}>
                 {skills
-                  .filter((s) => s.category === c)
+                  .filter((s) => categories.includes(s.category))
                   .map((s) => (
                     <li key={s.id}>
                       {s.icon && <LogoMark src={s.icon} className={styles.tagIcon} />}
@@ -80,32 +79,34 @@ export function ListView({ notice }: { notice?: React.ReactNode }) {
         </div>
       </section>
 
-      <section className={styles.twoCol}>
-        <div aria-labelledby="list-languages">
-          <h2 id="list-languages" className={styles.listHeading}>
+      <div className={styles.credentials}>
+        <section className={styles.resumeCard} aria-labelledby="list-languages">
+          <h2 id="list-languages" className={styles.resumeTitle}>
             Languages
           </h2>
-          <ul className={styles.plain}>
+          <dl className={styles.languageList}>
             {profile.languages.map((l) => (
-              <li key={l.name}>
-                {l.name} — {l.level}
-              </li>
+              <div key={l.name}>
+                <dt>{l.name}</dt>
+                <dd>{l.level}</dd>
+              </div>
             ))}
-          </ul>
-        </div>
-        <div aria-labelledby="list-certs">
-          <h2 id="list-certs" className={styles.listHeading}>
+          </dl>
+        </section>
+        <section className={styles.resumeCard} aria-labelledby="list-certs">
+          <h2 id="list-certs" className={styles.resumeTitle}>
             Certifications
           </h2>
-          <ul className={styles.plain}>
+          <ul className={styles.certList}>
             {profile.certifications.map((c) => (
               <li key={c.name}>
-                {c.name} — {c.issuer}, {formatYearMonth(c.date)}
+                <strong>{c.name}</strong>
+                <span>{c.issuer} · <time dateTime={c.date}>{formatYearMonth(c.date)}</time></span>
               </li>
             ))}
           </ul>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

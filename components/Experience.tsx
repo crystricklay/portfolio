@@ -61,8 +61,8 @@ export function Experience({ children }: { children: ReactNode }) {
     <div className={styles.shell} data-view={inList ? 'list' : '3d'} data-hive-open={hiveOpen || undefined}
       data-scene-ready={sceneReady || undefined}
       data-shot-ready={shotReady || undefined} data-quality={quality ?? 'pending'}>
-      {use3d && (
-        <div className={styles.stage} aria-hidden={inList || undefined} hidden={inList}>
+      {use3d && (!inList || sceneReady) && (
+        <div className={styles.stage} aria-hidden={inList || undefined} inert={inList || undefined}>
           <ApiaryCanvas paused={inList} />
         </div>
       )}

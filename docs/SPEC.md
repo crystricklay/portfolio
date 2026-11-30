@@ -8,7 +8,7 @@ A personal portfolio presented as an **apiary**. Every place the owner worked or
 
 - Language: English only.
 - Tone: minimal and calm, but detailed and physically believable up close.
-- No yellow or honey palette. The "bee" idea is carried by form (hexagons, combs, frames, bees), not color.
+- Keep the wider scene cool, with warm highlights reserved for base lighting, flower centers, and metallic combs.
 
 ## 2. Tech stack and hosting
 
@@ -74,7 +74,7 @@ Geometry is **procedural** (hex prisms, comb cells and frames built in code with
 - Hives and flowers are made of **translucent frosted glass**: transmission, roughness, thickness, subtle chromatic aberration, and a visible internal honeycomb structure seen through the glass.
 - Background: a neutral cool-gray studio gradient with soft, low-contrast fog toward the horizon.
 - Lighting: a small self-hosted HDRI for reflections and refraction, one soft key light, contact shadows under hives.
-- **One accent color: ice blue**, starting at `#A8DCF0` and adjusted during implementation for AA contrast on the overlays. It is defined once as a design token shared by CSS and three.js, and used only for focus, hover, active states and the "current" glow. Everything else is neutral, with no yellow anywhere.
+- **UI accent: ice blue**, starting at `#A8DCF0` and adjusted during implementation for AA contrast on the overlays. It is shared by CSS and three.js for focus, hover, active states, and the current workplace.
 - Post-processing (high tier only): light bloom restricted to the accent, subtle vignette, optional SMAA.
 - Typography: one neutral grotesk for UI (self-hosted via `next/font`). Overlays are frosted-glass HTML panels (`backdrop-filter`) that echo the 3D material.
 
@@ -278,7 +278,7 @@ Decided during implementation on 2026-11-29. Each one keeps the intent of the sp
 
 - **Hives.** Bevelled hex prisms (`ExtrudeGeometry`) on a gallery pedestal. Each tier is a clear glass window between two sandblasted bands, so the "frost" comes from the bands, not a global blur. Caps are brushed metal (companies) or stone (universities). Each hive carries a monochrome logo inlay on the cap and a dark nameplate with crisp MSDF text: drei `Text` with self-hosted Geist (`public/fonts`).
 - **Comb.** Real instanced hex cells at a fixed cell size, used only for frames that are lifted and seen up close. Frames parked inside hives use a texture tile with the exact same lattice period. Both are cheap and neither stretches.
-- **Frames.** When a hive opens, its frames lift vertically out of the hive top and settle into a shallow arc. The other hives sink below the floor and are hidden, which leaves a clean stage and costs nothing to render. They return on close.
+- **Hive selection.** When a hive opens, the others sink until their lids sit at floor level. Click a lid to raise that hive and lower the previously open one. Closing the detail view raises every hive.
 - **Light and camera.**
   - AgX tone mapping and light-former strips that give the glass edge highlights.
   - Contact shadows from hives only: bees and flowers sit on `DECOR_LAYER`.
@@ -286,3 +286,20 @@ Decided during implementation on 2026-11-29. Each one keeps the intent of the sp
 - **Quality.** The medium tier drops anisotropy and clearcoat and samples transmission at 0.5. On the high tier, the bloom has been guarded against NaN (flat-shaded logo inlays).
 - **Assets.** Logos (companies, universities) and technology icons are normalised by `scripts/normalize-logo.py` into safe `currentColor` SVGs. In 2D they are tinted through CSS masks. The portrait is a metadata-free 480 px WebP.
 - **Screenshots.** `?shot=1` freezes motion and sets `data-shot-ready`; `node scripts/shots.mjs <dir>` captures overview, close-ups and mobile on the real GPU.
+
+### 12.2 Achievement frames and contact shadows
+
+- Opening a hive slides one comb frame out to its left and keeps the logo on the lid visible.
+- Select an achievement or click its frame to zoom in and read the full text on a matte insert in the comb. Back to hive or Escape restores the wider view.
+- Hives share a soft hexagonal contact-shadow texture. The shadows follow their bases during transitions and require no extra scene passes.
+
+### 12.3 Hive lids and duration
+
+- The nameplate sits on the front face of the lid, below the logo inlay. Company lids have a flat metal overhang, university lids have a tapered stone top, and project lids use an open ring.
+- The hive body grows with the total active months. Overlapping periods count once and gaps leave the height unchanged.
+- A current workplace has a blue lid and a status label on its nameplate and detail page.
+
+### 12.4 Floor and lighting
+
+- A thin circular floor grounds the hives and flowers. Warm light sits inside the base of each standing hive and gives the silver combs a gold reflection.
+- Flower centers and bases share instanced lighting. Solid arcs connect flowers and the hives that use those skills.
