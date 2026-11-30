@@ -88,5 +88,6 @@ content/*.ts ──validate──▶ lib/ (pure model) ──▶ components/scen
 
 Trunk-based, with release-please ([ADR 0006](adr/0006-trunk-based-release-please.md), [release runbook](runbooks/release.md)):
 
+- PRs are squash-merged. `pr-title.yml` checks that the PR title, which becomes the commit on `main`, is a Conventional Commit.
 - `ci.yml` runs lint → typecheck → unit → build → e2e on every PR and on `main`. It never deploys. Its job id `build` is the required check of the "Protect main" ruleset.
 - `release.yml` maintains the release PR. Merging that PR tags `vX.Y.Z`, and the same run builds that tag and deploys it to Pages. Monthly and manual runs redeploy the latest tag.

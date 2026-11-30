@@ -15,9 +15,9 @@ npm run dev                     # http://localhost:3000/portfolio/
 ## Workflow
 
 1. Branch from an up-to-date `main` as `feat/<name>`, `fix/<name>` or `chore/<name>`. There is no `dev` branch.
-2. Keep commits small and use [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`, `ci:`. release-please derives the next version and the CHANGELOG from them.
+2. Keep commits small and use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`, `ci:`). They make the PR easy to review.
 3. Before pushing, run `npm run verify`. It runs lint, typecheck, unit tests, build and e2e, in CI order. Never push red.
-4. Open a PR into `main` and fill in the template. CI (job `build`) must pass before merging.
+4. Open a PR into `main` and fill in the template. **The PR title must be a Conventional Commit.** PRs are squash-merged, so the title becomes the single commit on `main` that release-please uses for the version and CHANGELOG. The `PR title` check flags bad titles. CI (job `build`) must pass before merging.
 5. Shipping is separate: see [docs/runbooks/release.md](docs/runbooks/release.md).
 
 For changes bigger than one PR, start from [docs/templates/feature-spec.md](docs/templates/feature-spec.md).

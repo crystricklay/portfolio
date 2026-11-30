@@ -43,7 +43,7 @@ npm run verify         # everything, in CI order
 - **Design tokens** live only in `lib/tokens.ts`. They become CSS variables and are imported by three.js. Ice blue is the UI accent.
 - **Strict `react-hooks` lint.** Don't mutate `useThree` values in render or effects (use `get()`), don't call `setState` directly in effects, and don't reassign closure variables in render callbacks.
 - **Privacy.** The site and repo are public. Never add a phone number, home address or private CV references. `content/` holds only what is meant to be published.
-- **Delivery.** Trunk-based with release-please. CI never deploys, and only merging the release PR ships a `vX.Y.Z` tag. Never rename the `build` job in `ci.yml` (the "Protect main" ruleset requires it), and never hand-edit versions or `CHANGELOG.md`.
+- **Delivery.** Trunk-based with release-please. PRs are squash-merged, so the PR title must be a Conventional Commit, because it becomes the commit on `main`. CI never deploys, and only merging the release PR ships a `vX.Y.Z` tag. Never rename the `build` job in `ci.yml` (the "Protect main" ruleset requires it), and never hand-edit versions or `CHANGELOG.md`.
 
 ## Keeping docs alive
 

@@ -21,7 +21,7 @@
 - [ ] No docs impact
 
 <!--
-Every commit in this PR follows Conventional Commits (feat:, fix:, chore:, docs:, ...).
-release-please reads them from main for the version bump and CHANGELOG.
+PR title = Conventional Commit (feat:, fix:, chore:, docs:, ...). PRs are squash-merged,
+so the title becomes the commit on main that release-please uses for the version and CHANGELOG.
 Public repo: no secrets, phone numbers, addresses or private CV details.
 -->
