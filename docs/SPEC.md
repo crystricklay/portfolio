@@ -246,7 +246,7 @@ About Veni (from public job listings): a Norwegian technology consultancy with a
 - ESLint and TypeScript strict, both enforced in CI.
 - Vitest unit tests: layout function, height and duration scaling, tier detection, content validation.
 - Playwright smoke tests: the home page loads, a hive opens via keyboard, `/hives/[slug]/` renders, and with WebGL disabled the page falls back to the list.
-- The CI workflow runs lint → typecheck → test → build → deploy (deploy on `main` only).
+- The CI workflow runs lint → typecheck → test → build → e2e on every PR and on `main`. Deploys happen only when a release-please release PR is merged: the new `vX.Y.Z` tag is built and deployed.
 
 ## 10. Out of scope (v1)
 
@@ -271,7 +271,7 @@ Decided during implementation on 2026-11-29. Each one keeps the intent of the sp
 - **Frames (4.3).** Frames from the selected tier slide out sideways and fan out next to the hive like cards. Hovering a frame highlights the matching highlight in the panel, and the other way round.
 - **Routing.** The 3D scene lives in the `(apiary)` route-group layout, so the canvas persists across `/`, `/hives/[slug]/` and `/list/`. The URL is the single source of truth for the open hive. The hive panel *is* the server-rendered `/hives/[slug]/` page.
 - **SEO (8).** No `robots.txt`: it would be served at `/portfolio/robots.txt`, which crawlers ignore. The sitemap uses `NEXT_PUBLIC_SITE_URL`, which CI sets from the repository owner. No Open Graph image yet.
-- **Freshness.** "Present" resolves to the build month. The deploy workflow rebuilds monthly.
+- **Freshness.** "Present" resolves to the build month. The release workflow redeploys the latest release monthly.
 - **CV.** The CV link is hidden while `profile.cvPath` is `null`.
 
 ### 12.1 Premium scene ("Gallery glass", 2026-11-30)

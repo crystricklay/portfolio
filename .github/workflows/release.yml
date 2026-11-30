@@ -1,0 +1,106 @@
+name: Release & deploy
+
+# Production deploys happen only for a released version:
+# - push to main: release-please opens/updates the release PR. Merging that PR
+#   creates the vX.Y.Z tag + GitHub Release, and this run deploys that tag.
+#   Deploy lives in this workflow because a release created with GITHUB_TOKEN
+#   does not trigger other workflows.
+# - monthly schedule / manual run: redeploy the latest release so "Present"
+#   durations stay current, without shipping unreleased commits.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 1 * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          # A PAT lets CI run on release PRs (GITHUB_TOKEN-created PRs trigger no workflows).
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      # Without RELEASE_PLEASE_TOKEN the release PR is pushed with GITHUB_TOKEN, which
+      # triggers no workflows, so the required "build" check would never report.
+      # workflow_dispatch is exempt from that rule: run CI on the release branch head.
+      - name: Run CI on the release PR
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_PAT: ${{ secrets.RELEASE_PLEASE_TOKEN != '' }}
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+        run: |
+          if [ "$HAS_PAT" = "true" ]; then echo "PAT pushes trigger CI on their own"; exit 0; fi
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+
+  build-release:
+    needs: release-please
+    # Runs on a fresh release, or on schedule/manual runs (release-please is skipped then).
+    # The github-pages environment only accepts runs from main.
+    if: >-
+      !cancelled() && !failure() && github.ref == 'refs/heads/main' &&
+      (needs.release-please.outputs.release_created == 'true' || github.event_name != 'push')
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SITE_URL: https://${{ github.repository_owner }}.github.io/portfolio/
+    steps:
+      - name: Resolve the release tag to deploy
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW_TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          tag="${NEW_TAG:-$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)}"
+          if [ -z "$tag" ]; then echo "::error::No release to deploy"; exit 1; fi
+          echo "Deploying $tag"
+          echo "name=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.tag.outputs.name }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The release PR ran full CI (dispatched above); unit tests are a cheap last guard.
+      - run: npm test
+      - run: npm run build
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: out
+
+  deploy:
+    needs: build-release
+    if: ${{ !cancelled() && needs.build-release.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
