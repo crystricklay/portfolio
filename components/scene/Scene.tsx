@@ -1,23 +1,22 @@
 'use client';
 
-import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei';
+import { Environment, Lightformer } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { MEADOW } from '@/lib/apiary';
 import { apiary, meadow } from '@/lib/content';
-import { downgrade, type Quality } from '@/lib/quality';
+import { initialDprGovernor, nextDprGovernor, type Quality } from '@/lib/quality';
 import { tokens } from '@/lib/tokens';
 import { useApiary } from '@/state/store';
 import { Bees } from './Bees';
 import { CameraRig } from './CameraRig';
 import { Effects } from './Effects';
+import { Ground } from './Ground';
 import { Hive } from './Hive';
 import { presentedFrame } from './layout';
 import { applyQualityToMaterials, warmLight } from './materials';
 import { Meadow } from './Meadow';
+import { overviewPose } from './overviewPose';
 import { SkillLinks } from './SkillLinks';
-
-const FLOOR_RADIUS = MEADOW.outerRadius + 0.95;
 
 interface SceneProps {
   selectedSlug: string | null;
@@ -25,16 +24,21 @@ interface SceneProps {
   quality: Exclude<Quality, 'low'>;
   onSelect: (slug: string) => void;
   paused: boolean;
+  /** Runtime resolution factor (0..1) from the governor; the tier itself never changes at runtime. */
+  onDprFactor: (factor: number) => void;
 }
 
-export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: SceneProps) {
+export function Scene({ selectedSlug, introActive, quality, onSelect, paused, onDprFactor }: SceneProps) {
   const getThree = useThree((s) => s.get);
   const prefersReducedMotion = useApiary((s) => s.reducedMotion);
   const shot = useApiary((s) => s.shot);
   // Shot mode behaves like reduced motion for tweens and camera, but still renders the bees (frozen).
   const reducedMotion = prefersReducedMotion || shot;
   const pinned = useApiary((s) => s.qualityPinned);
-  const setQuality = useApiary((s) => s.setQuality);
+  const sceneReady = useApiary((s) => s.sceneReady);
+  const size = useThree((s) => s.size);
+  const overview = useMemo(() => overviewPose(apiary, size, 30), [size]);
+  const overviewDistance = overview.position.distanceTo(overview.target);
   const hoveredSlug = useApiary((s) => s.hoveredSlug);
   const focusedSlug = useApiary((s) => s.focusedSlug);
   const activeSkill = useApiary((s) => s.activeSkill);
@@ -106,7 +110,8 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
   return (
     <>
       <color attach="background" args={[tokens.fog]} />
-      <fog attach="fog" args={[tokens.fog, 22, 50]} />
+      {/* Fog starts just behind the apiary at any framing distance, so the meadow melts into the horizon. */}
+      <fog attach="fog" args={[tokens.fog, overviewDistance + 3, overviewDistance + 34]} />
 
       {/* Gallery lighting from light formers (no HDRI, no CDN). Tall strips draw crisp vertical
           highlights along the bevelled glass edges; a large soft box keeps the tops bright. */}
@@ -125,18 +130,7 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
       <directionalLight position={[6, 3, -8]} intensity={0.6} color="#d2eafa" />
       <directionalLight position={[1, -1, 5]} intensity={0.3} color={warmLight} />
 
-      <mesh position-y={-0.115} rotation-x={-Math.PI / 2} name="ground">
-        <circleGeometry args={[70, 96]} />
-        <meshStandardMaterial color={tokens.fog} roughness={1} />
-      </mesh>
-      <mesh position-y={-0.05} name="gallery-floor">
-        <cylinderGeometry args={[FLOOR_RADIUS, FLOOR_RADIUS, 0.1, 96]} />
-        <meshStandardMaterial color="#c2d4e5" roughness={0.57} metalness={0.1} />
-      </mesh>
-      <mesh position-y={0.002} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[FLOOR_RADIUS - 0.13, FLOOR_RADIUS - 0.105, 96]} />
-        <meshBasicMaterial color="#e8f1f7" opacity={0.62} transparent depthWrite={false} />
-      </mesh>
+      <Ground hives={apiary} flowers={meadow} quality={quality} animate={!reducedMotion} />
       <group>
         {apiary.map((model) => {
           const slug = model.hive.slug;
@@ -184,15 +178,40 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused }: 
         frame={frame}
         inspectedFrame={inspectedFrame}
         introActive={introActive}
+        overview={overview}
         resetSignal={resetSignal}
         reducedMotion={reducedMotion}
         enabled={!paused}
       />
 
       {quality === 'high' && <Effects />}
-      {!pinned && <PerformanceMonitor onDecline={() => setQuality(downgrade(quality))} />}
+      {/* Only a continuous loop gives meaningful frame times (demand mode renders sparse frames). */}
+      {!pinned && sceneReady && !paused && !reducedMotion && <ResolutionGovernor onFactor={onDprFactor} />}
     </>
   );
+}
+
+/** Measures one-second windows of continuous rendering and reports resolution factor changes. */
+function ResolutionGovernor({ onFactor }: { onFactor: (factor: number) => void }) {
+  const governor = useRef(initialDprGovernor());
+  const measure = useRef({ start: -1, frames: 0, longest: 0, last: 0 });
+  useFrame(() => {
+    const now = performance.now();
+    const w = measure.current;
+    if (w.start < 0) {
+      measure.current = { start: now, frames: 0, longest: 0, last: now };
+      return;
+    }
+    w.frames += 1;
+    w.longest = Math.max(w.longest, now - w.last);
+    w.last = now;
+    if (now - w.start < 1000) return;
+    const next = nextDprGovernor(governor.current, { fps: (w.frames * 1000) / (now - w.start), longestFrameMs: w.longest });
+    if (next.factor !== governor.current.factor) onFactor(next.factor);
+    governor.current = next;
+    measure.current = { start: now, frames: 0, longest: 0, last: now };
+  });
+  return null;
 }
 
 /** Shot mode: flags the image as stable once the scene is compiled and a few dozen frames have rendered. */

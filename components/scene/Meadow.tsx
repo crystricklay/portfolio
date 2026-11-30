@@ -27,10 +27,6 @@ interface MeadowProps {
   onToggleSkill: (id: string) => void;
 }
 
-export function flowerHead(f: FlowerModel): [number, number, number] {
-  return [f.position[0], f.height, f.position[2]];
-}
-
 /** Skills as glass flowers: stems, petals, centres and hit spheres are each a single InstancedMesh. */
 export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onToggleSkill }: MeadowProps) {
   const stems = useRef<InstancedMesh>(null);
@@ -44,6 +40,9 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
   const invalidate = useThree((s) => s.invalidate);
   const getThree = useThree((s) => s.get);
   const head = useMemo(() => new Vector3(), []);
+  /** Per-flower 0..1 visibility after the near-camera fade, read by the skill name labels. */
+  const nearness = useRef<number[]>([]);
+  const nameTags = useRef<(HTMLDivElement | null)[]>([]);
 
   const write = (time: number) => {
     const camera = getThree().camera;
@@ -53,6 +52,7 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
       const headX = x + sway * f.height;
       const near = Math.min(1, Math.max(0, (camera.position.distanceTo(head.set(x, f.height, z)) - (NEAR - FADE)) / FADE));
       const k = SCALE * near + 1e-4;
+      nearness.current[i] = near;
 
       dummy.position.set(x + (sway * f.height) / 2, f.height / 2, z);
       dummy.rotation.set(0, 0, -sway);
@@ -94,8 +94,9 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
     write(0);
     flowers.forEach((f, i) => {
       const on = lit.has(f.skill.id) || hoveredSkill === f.skill.id;
-      centers.current!.setColorAt(i, color.set(on ? '#fff1c7' : warmLight).multiplyScalar(on ? 2.6 : 1.45));
-      feet.current!.setColorAt(i, color.set(on ? '#ffd18a' : warmLight).multiplyScalar(on ? 2 : 1.2));
+      // Lit flowers switch to a cold white LED: a bright head (bloom on the high tier) and a white light pool.
+      centers.current!.setColorAt(i, color.set(on ? '#ffffff' : warmLight).multiplyScalar(on ? 3.2 : 1.45));
+      feet.current!.setColorAt(i, color.set(on ? '#ffffff' : warmLight).multiplyScalar(on ? 1.7 : 1.2));
     });
     centers.current!.instanceColor!.needsUpdate = true;
     feet.current!.instanceColor!.needsUpdate = true;
@@ -107,6 +108,11 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
   // Runs every rendered frame: sway (when animated) and the near-camera fade both depend on it.
   useFrame(({ clock }) => {
     write(animate ? clock.elapsedTime : 0);
+    // Names follow their flower's fade, so a label never floats where its flower has shrunk away.
+    flowers.forEach((_, i) => {
+      const tag = nameTags.current[i];
+      if (tag) tag.style.opacity = String(nearness.current[i] ?? 1);
+    });
   });
 
   const hovered = flowers.find((f) => f.skill.id === hoveredSkill);
@@ -150,6 +156,21 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
         <sphereGeometry args={[1, 8, 8]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
       </instancedMesh>
+
+      {flowers.map((f, i) =>
+        lit.has(f.skill.id) && f.skill.id !== hoveredSkill ? (
+          <Html
+            key={f.skill.id}
+            ref={(el) => { nameTags.current[i] = el; }}
+            position={[f.position[0], f.height + 0.3, f.position[2]]}
+            center
+            className={styles.skillName}
+            zIndexRange={[2, 0]}
+          >
+            {f.skill.name}
+          </Html>
+        ) : null,
+      )}
 
       {hovered && (
         <Html position={[hovered.position[0], hovered.height + 0.45, hovered.position[2]]} center className={styles.label} zIndexRange={[3, 0]}>

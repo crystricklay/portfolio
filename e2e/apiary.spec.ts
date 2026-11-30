@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PerspectiveCamera, Vector3 } from 'three';
+import { beePoint, beeRoutes } from '../components/scene/beeRoutes';
 import { focusPose } from '../components/scene/focusPose';
-import { hiveCapHeight, presentedFrame } from '../components/scene/layout';
-import { apiary } from '../lib/content';
+import { hiveCapHeight, hiveTop, presentedFrame } from '../components/scene/layout';
+import { overviewPose, overviewStage } from '../components/scene/overviewPose';
+import { flowerHead } from '../lib/apiary';
+import { apiary, meadow } from '../lib/content';
 
 /** `?quality=medium` pins the 3D tier: SwiftShader would otherwise (correctly) be classified as low. */
 const HOME_3D = './?quality=medium';
@@ -10,6 +13,34 @@ const HOME_3D = './?quality=medium';
 /** Waits until the 3D scene has compiled its shaders; before that, software WebGL can block the main thread. */
 async function waitForScene(page: Page) {
   await expect(page.locator('[data-scene-ready]')).toHaveCount(1, { timeout: process.env.CI ? 45_000 : 30_000 });
+}
+
+/**
+ * Screen position of a bee in shot mode (frozen flight at t = 3.2, 20 bees on the medium tier) that is
+ * clear of hives and flowers, so a click there can only hit the bee.
+ */
+function clearBeePosition(viewport: { width: number; height: number }) {
+  const camera = new PerspectiveCamera(30, viewport.width / viewport.height, 0.1, 140);
+  const pose = overviewPose(apiary, viewport, camera.fov);
+  camera.position.copy(pose.position);
+  camera.lookAt(pose.target);
+  camera.updateMatrixWorld();
+  const toScreen = (v: Vector3) => {
+    const p = v.clone().project(camera);
+    return { x: ((p.x + 1) * viewport.width) / 2, y: ((1 - p.y) * viewport.height) / 2 };
+  };
+  const obstacles = [
+    ...apiary.flatMap((h) => [0, 0.5, 1].map((k) => toScreen(new Vector3(h.position[0], k * (hiveTop(h.tierHeights) + hiveCapHeight(h.hive.type)), h.position[2])))),
+    ...meadow.map((f) => toScreen(new Vector3(...flowerHead(f)))),
+  ];
+  const stage = overviewStage(viewport);
+  const candidates = beeRoutes(apiary, meadow, 20)
+    .map((route) => toScreen(beePoint(route, 3.2, new Vector3())))
+    .filter((p) => p.x > 24 && p.x < viewport.width - 24 && p.y > stage.top && p.y < stage.bottom);
+  const clearance = (p: { x: number; y: number }) => Math.min(...obstacles.map((o) => Math.hypot(o.x - p.x, o.y - p.y)));
+  const best = candidates.sort((a, b) => clearance(b) - clearance(a))[0];
+  expect(best, 'a bee is visible in the overview').toBeDefined();
+  return { x: Math.round(best.x), y: Math.round(best.y) };
 }
 
 function collectErrors(page: Page) {
@@ -71,21 +102,22 @@ test.describe('with animations', () => {
 test('a bee recites a different stanza when tapped again', async ({ page, hasTouch }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem('apiary:intro-seen', '1');
-    window.speechSynthesis.speak = (utterance) => sessionStorage.setItem('bee-stanza', utterance.text);
+    // Bees show their stanza silently: nothing may be read aloud.
+    window.speechSynthesis.speak = () => sessionStorage.setItem('bee-spoke', '1');
   });
   await page.goto('./?quality=medium&shot=1');
   await waitForScene(page);
 
   const canvas = page.getByTestId('apiary-canvas').locator('canvas');
-  // Shot mode fixes the flight paths so the same bee can be selected on both viewports.
-  const position = hasTouch ? { x: 318, y: 248 } : { x: 736, y: 213 };
+  // Shot mode freezes the flight paths, so the bee's screen position follows from the overview pose.
+  const position = clearBeePosition((await canvas.boundingBox())!);
   const selectBee = () => hasTouch ? canvas.tap({ position }) : canvas.click({ position });
   await selectBee();
   const verse = page.getByTestId('bee-verse');
   await expect(verse).toBeVisible();
   const first = (await verse.textContent())!;
   expect(first.split('\n')).toHaveLength(4);
-  expect(await page.evaluate(() => sessionStorage.getItem('bee-stanza'))).toBe(first);
+  expect(await page.evaluate(() => sessionStorage.getItem('bee-spoke'))).toBeNull();
 
   await selectBee();
   await expect(verse).not.toHaveText(first);

@@ -3,8 +3,9 @@
 import { Canvas } from '@react-three/fiber';
 import { AgXToneMapping } from 'three';
 import { usePathname, useRouter } from 'next/navigation';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { hiveSlugFromPath, routes } from '@/lib/routes';
+import { dprForFactor } from '@/lib/quality';
 import { useApiary } from '@/state/store';
 import { DECOR_LAYER } from './layers';
 import { Scene } from './Scene';
@@ -19,6 +20,8 @@ export default function ApiaryCanvas({ paused }: { paused: boolean }) {
   const introDismissed = useApiary((s) => s.introDismissed);
   const setActiveSkill = useApiary((s) => s.setActiveSkill);
   const selectedSlug = hiveSlugFromPath(pathname);
+  // Kept in state and passed as the `dpr` prop: R3F re-applies the prop on every Canvas render.
+  const [dprFactor, setDprFactor] = useState(1);
 
   // Pointer-out never fires once the canvas is hidden or unmounted: clear hover state and the cursor.
   useEffect(() => {
@@ -45,7 +48,7 @@ export default function ApiaryCanvas({ paused }: { paused: boolean }) {
     <Canvas
       data-testid="apiary-canvas"
       frameloop={paused ? 'never' : reducedMotion && !shot ? 'demand' : 'always'}
-      dpr={quality === 'high' ? [1, 2] : [1, 1.5]}
+      dpr={dprForFactor(quality, dprFactor, window.devicePixelRatio)}
       camera={{ fov: 30, near: 0.1, far: 140, position: [0, 12, 23.5] }}
       gl={{ antialias: quality !== 'high', powerPreference: 'high-performance' }}
       onCreated={({ camera, gl, raycaster }) => {
@@ -62,7 +65,7 @@ export default function ApiaryCanvas({ paused }: { paused: boolean }) {
         else router.push(routes.home, { scroll: false });
       }}
     >
-      <Scene selectedSlug={selectedSlug} introActive={!introDismissed && !selectedSlug} quality={quality} onSelect={onSelect} paused={paused} />
+      <Scene selectedSlug={selectedSlug} introActive={!introDismissed && !selectedSlug} quality={quality} onSelect={onSelect} paused={paused} onDprFactor={setDprFactor} />
     </Canvas>
   );
 }
