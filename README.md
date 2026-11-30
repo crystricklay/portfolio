@@ -5,6 +5,7 @@ Personal portfolio of Vladyslav Nenchyn, presented as a 3D apiary. Frosted-glass
 Built with Next.js (static export), React Three Fiber, drei and GSAP. It is deployed to GitHub Pages at `https://<owner>.github.io/portfolio/`.
 
 ```bash
+nvm use        # Node 24, from .nvmrc
 npm ci && npm run dev
 ```
 
@@ -18,4 +19,15 @@ npm ci --cache "$(mktemp -d)" && npm run dev
 
 Run `npx playwright install chromium` once before `npm run verify` to include the browser tests.
 
-Content lives in `content/`. The specification is in [`docs/SPEC.md`](docs/SPEC.md).
+## Documentation
+
+| | |
+|---|---|
+| [docs/SPEC.md](docs/SPEC.md) | Product specification. §12 lists deliberate deviations. |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the code is organised: content → model → scene. |
+| [docs/adr/](docs/adr/README.md) | Architecture decisions and why they were made. |
+| [docs/runbooks/](docs/README.md) | Releasing, adding content, visual review. |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Branches, commits, PR checklist. |
+| [CLAUDE.md](CLAUDE.md) | Entry point for Claude Code. |
+
+Content lives in `content/` ([how to add a hive](docs/runbooks/add-content.md)). Releases are cut by release-please and only tagged versions are deployed ([release runbook](docs/runbooks/release.md)).
