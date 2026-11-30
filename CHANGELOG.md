@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/crystricklay/portfolio/compare/v1.0.0...v1.1.0) (2026-11-30)
+
+
+### Features
+
+* **apiary:** refine the gallery scene and interactions ([dc96969](https://github.com/crystricklay/portfolio/commit/dc96969353a20857f0cffd99385c1cb99c8e91ef))
+* refine the 3D apiary and standardize release tags ([fe279ec](https://github.com/crystricklay/portfolio/commit/fe279eca020e579e6666bdd875e722f51fa605c4))
+
 ## 1.0.0 (2026-11-29)
 
 
