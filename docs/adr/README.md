@@ -27,5 +27,6 @@ Small, local choices belong in code comments. Product intent belongs in the spec
 | [0002](0002-persistent-canvas-and-url-state.md) | Persistent canvas in a route-group layout, URL as selection state | Accepted |
 | [0003](0003-built-in-transmission-glass.md) | Built-in `MeshPhysicalMaterial` transmission for glass | Accepted |
 | [0004](0004-no-runtime-cdn-fetches.md) | No runtime CDN fetches | Accepted |
-| [0005](0005-quality-tiers-and-list-fallback.md) | Quality tiers with an inline list fallback | Accepted |
+| [0005](0005-quality-tiers-and-list-fallback.md) | Quality tiers with an inline list fallback | Accepted, runtime part superseded by 0007 |
 | [0006](0006-trunk-based-release-please.md) | Trunk-based delivery, deploy only release tags | Accepted |
+| [0007](0007-scale-resolution-not-tier-at-runtime.md) | Scale resolution, never the quality tier, at runtime | Accepted |

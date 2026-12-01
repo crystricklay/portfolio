@@ -19,7 +19,8 @@ Background: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#scene), ADRs [0003
 - Fetch nothing at runtime. Use `Lightformer`s, never drei `Environment preset`. Text is drei `Text` with the local Geist font, never troika `Text` without `font`.
 - Flat logo inlays are double-sided (SVG winding is arbitrary) and flat-shaded, because degenerate triangles produce NaNs that black out the bloom.
 - Reduced motion uses `frameloop="demand"`, so every GSAP tween must call `invalidate()`.
-- Camera framing for an open hive goes through the pure `focusPose()`. Update `components/scene/focusPose.test.ts` when you change it.
+- Camera framing goes through the pure `focusPose()` (open hive) and `overviewPose()` (overview). Update their tests in `components/scene/` when you change them. The e2e bee test derives its tap point from `overviewPose()` and `beeRoutes`.
+- The quality tier never changes at runtime; only the DPR adapts ([ADR 0007](../../docs/adr/0007-scale-resolution-not-tier-at-runtime.md)).
 
 ## Performance
 
@@ -29,6 +30,7 @@ Weak GPUs, and SwiftShader in CI, are sensitive to draw calls and per-pixel cost
 - The instanced comb lives only on the one lifted frame. Parked frames use the comb texture.
 - Skip rendering the bodies of lowered hives. Their lids stay visible and interactive.
 - Hives share one soft shadow texture. Decoration on `DECOR_LAYER` stays visible and interactive and does not cast contact shadows.
+- Opaque geometry is drawn twice while glass is visible (once more in the transmission pass). Dense decoration such as 3D grass is high tier only.
 - Measure SwiftShader FPS at `?quality=medium` before and after. `main` must not regress noticeably.
 
 ## Lint gotchas (react-hooks from eslint-config-next)

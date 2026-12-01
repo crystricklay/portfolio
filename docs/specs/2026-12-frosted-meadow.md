@@ -37,22 +37,23 @@
 
 - `lib/trails.ts` (pure, unit-tested): `groundTrail(from, to, options)` returns ground-level points of a wavy path: endpoints exact, lateral sine offset tapered to zero at both ends, deterministic per seed.
 - `lib/overview.ts` (pure, unit-tested): `overviewPose(viewport, fov, clusterRadius)` returns camera position/target so the cluster's bounding circle fits the stage between header and dock; desktop pose stays close to today's.
-- `lib/quality.ts`: drop `downgrade`; add `dprForFactor(quality, factor)` (tested): maps the monitor factor to a DPR in `[1, max]`, rounded to 0.25 steps.
-- `components/scene/Ground.tsx` (new): a large fogged ground plane with a generated frost-noise texture (no network), plus one `InstancedMesh` of grass blades (deterministic placement, density and height fall off near plinths, wind in the vertex shader via `onBeforeCompile`, only advanced when animating). Grass is on `DECOR_LAYER` and never raycast. Blade count is lower on `medium`.
+- `lib/quality.ts`: drop `downgrade`; add `dprForFactor(quality, factor, deviceRatio)` and the `nextDprGovernor` reducer (both tested). drei `PerformanceMonitor` was dropped after review: its `flipflops` counter also counts inclines, and its default factor is 0.5 ([ADR 0007](../adr/0007-scale-resolution-not-tier-at-runtime.md)).
+- `components/scene/Ground.tsx` (new): a large fogged ground plane with a generated meadow texture (frost patches plus painted grass strokes, no network), plus one unlit `InstancedMesh` of grass blades on the high tier only (`lib/grass.ts` placement: clearings under plinths and flower feet, soft rim; wind in the vertex shader via `onBeforeCompile`, only advanced when animating). Grass is on `DECOR_LAYER` and never raycast. On `medium`, 3D grass cost SwiftShader 13 → 6 fps (8000 blades) and 13 → 8.5 fps (3000 blades), so that tier relies on the texture.
 - `components/scene/SkillLinks.tsx`: render each `groundTrail` with drei `Line` (white core, toneMapped off, value > 1 so bloom catches it on `high`) plus a wider faint halo line for `medium`, which has no bloom.
 - `components/scene/Meadow.tsx`: lit colours become white LED; labels for every lit flower, hidden when the flower is shrunk near the camera.
 - `components/scene/Hive.tsx`: selection ring colour → white light.
-- `components/scene/Scene.tsx`: remove podium meshes, mount `Ground`; `PerformanceMonitor` drives `setDpr(dprForFactor(...))` instead of switching tier.
-- `components/scene/CameraRig.tsx`: overview uses `overviewPose`.
+- `components/scene/Scene.tsx`: remove podium meshes, mount `Ground`; a `ResolutionGovernor` reports factor changes to `ApiaryCanvas`, which keeps the DPR in state and passes it as the Canvas `dpr` prop. Fog follows the overview distance.
+- `components/scene/CameraRig.tsx`: overview uses `overviewPose` (portrait pitch 38°, landscape 27°); `maxDistance` follows it.
+- `components/scene/beeRoutes.ts`: bee flight maths, shared with the e2e test that taps a bee.
 - `components/scene/Bees.tsx`: remove speech synthesis.
 - No new dependencies.
 
 ## Verification
 
 - Unit tests: `groundTrail`, `overviewPose`, `dprForFactor`.
-- E2E: bee test no longer stubs speech; keep the stanza assertions. Existing hover/keyboard/list tests must pass.
+- E2E: the bee test asserts nothing is spoken and derives its tap point from `overviewPose` + `beeRoutes`. Existing hover/keyboard/list tests must pass.
 - Visual: `shots.mjs` overview, veni, khnure, mobile views plus hover states, before and after.
-- Performance: SwiftShader FPS at `?quality=medium` and real-GPU FPS at `?quality=high`, before and after (overview and close-up).
+- Performance: SwiftShader at `?quality=medium`, 1280×800: overview 11.5 → 12.3 fps, Veni close-up 11.0 → 13.0 fps. Real GPU (M4 Pro, headless Metal) at `?quality=high`: 130+ fps before, in both views.
 
 ## Open questions
 

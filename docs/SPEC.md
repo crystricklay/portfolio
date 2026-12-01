@@ -265,7 +265,7 @@ Decided during implementation on 2026-11-29. Each one keeps the intent of the sp
 
 - **Glass material (4.4, 6).** All tiers use three's built-in `MeshPhysicalMaterial` transmission, which renders one shared transmission pass, instead of drei `MeshTransmissionMaterial`, which adds a render pass per object. The medium tier samples glass at half resolution (`transmissionResolutionScale = 0.5`). Combs, bees and the ground are opaque, because transmissive meshes cannot see each other.
 - **Lighting (4.4).** Reflections come from an environment built out of drei `Lightformer`s, not from an HDRI file. Nothing is downloaded.
-- **Quality detection (6).** A WebGL2 probe plus a renderer-string heuristic (software rasterisers count as low), then drei `PerformanceMonitor`. `detect-gpu` is not used because it fetches benchmark data from a CDN. Runtime downgrades never go below medium, so the canvas is never swapped out while the visitor is using it. `?quality=high|medium|low` pins the tier, which E2E tests and debugging use.
+- **Quality detection (6).** A WebGL2 probe plus a renderer-string heuristic (software rasterisers count as low). `detect-gpu` is not used because it fetches benchmark data from a CDN. The tier is fixed for the session; under sustained load only the resolution scales down and back up (see 12.5 and [ADR 0007](adr/0007-scale-resolution-not-tier-at-runtime.md)). `?quality=high|medium|low` pins the tier, which E2E tests and debugging use.
 - **No-WebGL fallback (6).** On `/`, the list view renders inline with a notice and a "Try 3D anyway" button, instead of redirecting to `/list/`.
 - **Keyboard path (4.2).** A visible "hive dock" (chronological chips at the bottom) is the Tab path into the scene. Focusing or hovering a chip mirrors onto the hive.
 - **Frames (4.3).** Frames from the selected tier slide out sideways and fan out next to the hive like cards. Hovering a frame highlights the matching highlight in the panel, and the other way round.
@@ -301,5 +301,21 @@ Decided during implementation on 2026-11-29. Each one keeps the intent of the sp
 
 ### 12.4 Floor and lighting
 
-- A thin circular floor grounds the hives and flowers. Warm light sits inside the base of each standing hive and gives the silver combs a gold reflection.
-- Flower centers and bases share instanced lighting. Solid arcs connect flowers and the hives that use those skills.
+- ~~A thin circular floor grounds the hives and flowers.~~ Replaced by the frosted meadow (12.5). Warm light sits inside the base of each standing hive and gives the silver combs a gold reflection.
+- Flower centers and bases share instanced lighting. ~~Solid arcs connect flowers and the hives that use those skills.~~ Replaced by ground light trails (12.5).
+
+### 12.5 Frosted meadow and ground light (2026-12-01)
+
+Spec: [specs/2026-12-frosted-meadow.md](specs/2026-12-frosted-meadow.md).
+
+- **Meadow (4.4, 4.5).** The apiary stands on an endless frosted meadow in the ice palette: a fogged ground with grass painted into a generated texture, and instanced 3D grass on the high tier that thins out towards its rim and under plinths and flower feet. Fog starts just behind the apiary at any framing distance, so there is no visible edge. The medium tier has no 3D grass, because SwiftShader (the CI proxy for weak devices) pays for every blade twice, once more in the transmission pass.
+- **Skill links (4.6).** Instead of bee trails or arcs in the air, hovering a hive or a flower draws glowing white trails that meander along the ground from the hive's plinth to each flower. Lit flowers switch from warm to a white LED head and light pool. Lit flowers show their skill name; the hovered flower keeps the richer tooltip with its hives.
+- **Selection light.** The hexagon under a hovered, focused or open hive is a white light strip instead of ice blue. Ice blue stays the UI accent and marks the current workplace.
+- **Overview camera.** The overview pose is fitted to the viewport (`overviewPose`): every hive fits between the header and the dock, centred in that stage. Portrait screens look down more steeply (38° instead of 27°), so their top third is not empty sky. The pose re-fits when the layout class changes (phone or desktop, portrait or landscape).
+- **Quality at runtime (6).** The tier never changes after start-up. A governor scales the DPR down after sustained slow frames and back up with headroom ([ADR 0007](adr/0007-scale-resolution-not-tier-at-runtime.md)). This fixes the high tier dropping to medium, and staying there, after zooming into a hive on a 120 Hz laptop.
+
+### 12.6 Bees, list and intro (2026-11-30)
+
+- **Bee stanzas (4.5).** Tapping a bee pauses its flight and shows a short stanza (`content/beeVerses.ts`) in a bubble next to it. Tapping again shows a different stanza. The bubble closes with its × button, Escape, a click elsewhere or after 18 seconds. Stanzas are shown, never read aloud.
+- **List view.** Switching to List fades the 3D stage out and pauses it without resizing the canvas, so switching back is instant. The list groups skills into platforms, practices, languages and frameworks, and tools, and lists languages and certificates.
+- **Intro.** The intro is remembered per session, so a returning visitor lands on the apiary without the intro flashing first.
