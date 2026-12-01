@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/crystricklay/portfolio/compare/v1.1.0...v1.2.0) (2026-12-01)
+
+
+### Features
+
+* **scene:** frosted meadow, ground light trails and stable quality ([#12](https://github.com/crystricklay/portfolio/issues/12)) ([823e427](https://github.com/crystricklay/portfolio/commit/823e427441003c1c9d39092bdc82e8ebda10560a))
+* **scene:** warm light strips with long sweeps for skill trails ([#15](https://github.com/crystricklay/portfolio/issues/15)) ([98c80bb](https://github.com/crystricklay/portfolio/commit/98c80bb0a197f96f7ebbc444cbde08dad9fcc5eb))
+
 ## [1.1.0](https://github.com/crystricklay/portfolio/compare/v1.0.0...v1.1.0) (2026-11-30)
 
 
