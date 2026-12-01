@@ -26,7 +26,6 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
-      actions: write
       contents: write
       pull-requests: write
       issues: write
@@ -37,22 +36,11 @@ jobs:
       - uses: googleapis/release-please-action@v5
         id: release
         with:
-          # A PAT lets CI run on release PRs (GITHUB_TOKEN-created PRs trigger no workflows).
+          # Release PRs opened with GITHUB_TOKEN start their pull_request checks as "awaiting approval":
+          # approve them on the PR, or add a RELEASE_PLEASE_TOKEN (PAT/App) so CI starts on its own.
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-      # Without RELEASE_PLEASE_TOKEN the release PR is pushed with GITHUB_TOKEN, which
-      # triggers no workflows, so the required "build" check would never report.
-      # workflow_dispatch is exempt from that rule: run CI on the release branch head.
-      - name: Run CI on the release PR
-        if: steps.release.outputs.prs_created == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HAS_PAT: ${{ secrets.RELEASE_PLEASE_TOKEN != '' }}
-          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
-        run: |
-          if [ "$HAS_PAT" = "true" ]; then echo "PAT pushes trigger CI on their own"; exit 0; fi
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
 
   build-release:
     needs: release-please
@@ -85,7 +73,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # The release PR ran full CI (dispatched above); unit tests are a cheap last guard.
+      # The release PR passed full CI (required "build" check); unit tests are a cheap last guard.
       - run: npm test
       - run: npm run build
       - uses: actions/configure-pages@v6

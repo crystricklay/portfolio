@@ -18,6 +18,8 @@ Background: [ADR 0006](../adr/0006-trunk-based-release-please.md). Production al
      ```
    - If the proposed version is wrong, push an empty commit through a PR: `git commit --allow-empty -m "chore: release X.Y.Z" -m "Release-As: X.Y.Z"`.
 3. Wait for CI on the release PR to pass, then merge it.
+   - Without a `RELEASE_PLEASE_TOKEN` secret, release-please opens the PR as GitHub Actions, and GitHub holds its `CI` and `PR title` runs as **awaiting approval**. The required `build` check stays missing and the PR shows as blocked. Open the PR and click **Approve workflows to run**, then wait for CI.
+   - To skip that click for good, add a repository secret `RELEASE_PLEASE_TOKEN`: a fine-grained token for this repository with Contents and Pull requests read/write. The workflow uses it automatically, and CI then starts on its own.
 4. The **Release & deploy** workflow creates the tag and the GitHub Release, builds that tag and deploys it to Pages.
 5. Check the live site:
    - Open `https://<owner>.github.io/portfolio/`.
