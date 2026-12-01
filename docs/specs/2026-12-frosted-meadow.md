@@ -58,3 +58,7 @@
 ## Open questions
 
 None. Decided with the owner on 2026-12-01: frosted meadow, ground-level glowing wavy lines, names only on lit flowers, white selection light, camera/mobile framing.
+
+## Follow-up
+
+- 2026-12-01: the wavy white trails read as noodles. Trails are now thin warm light strips, each a single long S-sweep or arc, bundled per hive; lit flowers use the same warm light (SPEC §12.5).

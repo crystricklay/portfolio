@@ -49,7 +49,7 @@ content/*.ts ──validate──▶ lib/ (pure model) ──▶ components/scen
    - `hexLayout.ts` places the hives on a chronological hex spiral.
    - `hiveMetrics.ts` derives height from active months (overlaps count once), tier splits and monograms.
    - `apiary.ts` provides `buildApiary` and `buildMeadow`, using a deterministic PRNG so every build looks the same.
-   - `trails.ts` (`groundTrail`) and `grass.ts` (`scatterGrass`) derive the wavy light trails and the grass field.
+   - `trails.ts` (`groundTrail`) and `grass.ts` (`scatterGrass`) derive the light trails (one long S-sweep or arc each) and the grass field.
 4. `lib/content.ts` exposes the resolved `apiary` and `meadow` to both the overlays and the scene.
 
 ## Routing and state
@@ -65,7 +65,7 @@ content/*.ts ──validate──▶ lib/ (pure model) ──▶ components/scen
 - Glass is three's built-in `MeshPhysicalMaterial` transmission, one shared pass ([ADR 0003](adr/0003-built-in-transmission-glass.md)). Anything that must show through glass is opaque.
 - Lighting is drei `Lightformer`s. Text is drei `Text` with self-hosted Geist. Nothing is fetched at runtime ([ADR 0004](adr/0004-no-runtime-cdn-fetches.md)).
 - Camera framing is pure and unit-tested by projecting through a real `PerspectiveCamera`: `focusPose()` for an open hive, `overviewPose()` for the overview, fitted to the viewport. Fog and the maximum orbit distance follow the overview distance.
-- The ground (`Ground.tsx`) is a fogged plane far larger than the camera can reach, with a generated meadow texture and, on the high tier, instanced grass with wind in the vertex shader. Skill links (`SkillLinks.tsx`) are `groundTrail` paths drawn as drei `Line`s: a white core above 1 for the bloom, plus a faint halo for the medium tier.
+- The ground (`Ground.tsx`) is a fogged plane far larger than the camera can reach, with a generated meadow texture and, on the high tier, instanced grass with wind in the vertex shader. Skill links (`SkillLinks.tsx`) are `groundTrail` paths drawn as thin drei `Line`s in the warm base light: a core above 1 for the bloom, plus a faint halo for the medium tier. All trails of a hive share its sweep direction (`hiveFlow`).
 - Bee flight maths lives in `beeRoutes.ts`, shared by `Bees.tsx` and the e2e test that taps a bee.
 - Performance rules: [`.claude/rules/scene.md`](../.claude/rules/scene.md).
 

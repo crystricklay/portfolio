@@ -94,9 +94,10 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
     write(0);
     flowers.forEach((f, i) => {
       const on = lit.has(f.skill.id) || hoveredSkill === f.skill.id;
-      // Lit flowers switch to a cold white LED: a bright head (bloom on the high tier) and a white light pool.
-      centers.current!.setColorAt(i, color.set(on ? '#ffffff' : warmLight).multiplyScalar(on ? 3.2 : 1.45));
-      feet.current!.setColorAt(i, color.set(on ? '#ffffff' : warmLight).multiplyScalar(on ? 1.7 : 1.2));
+      // Lit flowers burn brighter in the same warm light as their trails: a bright head (bloom on the
+      // high tier) and a stronger light pool.
+      centers.current!.setColorAt(i, color.set(on ? '#ffe3b8' : warmLight).multiplyScalar(on ? 3.2 : 1.45));
+      feet.current!.setColorAt(i, color.set(warmLight).multiplyScalar(on ? 2.4 : 1.2));
     });
     centers.current!.instanceColor!.needsUpdate = true;
     feet.current!.instanceColor!.needsUpdate = true;

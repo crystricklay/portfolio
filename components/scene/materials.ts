@@ -58,7 +58,7 @@ export const pedestal = new MeshStandardMaterial({ color: '#d9dbdd', roughness: 
 export const stone = new MeshStandardMaterial({ color: '#b9bdc1', roughness: 0.88, metalness: 0 });
 
 export const warmLight = '#ffd39a';
-/** Cold white LED light for selection and skill trails; above 1 so the high-tier bloom catches it. */
+/** Cold white LED light for the hive selection ring; above 1 so the high-tier bloom catches it. */
 export const ledWhite = new Color('#ffffff').multiplyScalar(1.8);
 export const frameMetal = new MeshStandardMaterial({ color: '#718391', metalness: 0.88, roughness: 0.29 });
 

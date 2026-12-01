@@ -30,7 +30,7 @@
   color: var(--ink);
   background: rgb(255 255 255 / 0.78);
   border: 1px solid rgb(255 255 255 / 0.95);
-  box-shadow: 0 0 14px 2px rgb(255 255 255 / 0.85), 0 6px 18px -10px rgb(21 26 31 / 0.45);
+  box-shadow: 0 0 14px 2px rgb(255 211 154 / 0.55), 0 6px 18px -10px rgb(21 26 31 / 0.45);
   backdrop-filter: blur(6px);
   pointer-events: none;
   user-select: none;
