@@ -11,12 +11,11 @@ import { withBase } from '@/lib/config';
 import { HIVE_TYPE_LABEL } from '@/lib/content';
 import { formatPeriod } from '@/lib/dates';
 import { hiveEnd, hiveStart } from '@/lib/hiveMetrics';
-import { tokens } from '@/lib/tokens';
 import { Frame } from './Frame';
 import { hexPrism } from './hexGeometry';
 import { CAP_COLLAR_HEIGHT, CAP_CROWN_HEIGHT, COS30, PLINTH_HEIGHT, PLINTH_SCALE, framesInZ, hiveCapHeight, hiveTop, presentedFrame, type PresentedFrame } from './layout';
 import { Logo } from './Logo';
-import { anodised, brushedMetal, contactShadowGeometry, contactShadowMaterial, glassMaterial, hiveFootMaterial, hiveLightMaterial, paleInlay, pedestal, stone, workplaceTrim } from './materials';
+import { anodised, brushedMetal, contactShadowGeometry, contactShadowMaterial, glassMaterial, hiveFootMaterial, hiveLightMaterial, ledWhite, paleInlay, pedestal, stone, workplaceTrim } from './materials';
 import { Nameplate } from './Nameplate';
 import styles from './scene.module.css';
 
@@ -176,7 +175,7 @@ export function Hive({ model, selected, lowered, hovered, focused, highlighted, 
       />
       <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={0.006} scale={0.7}>
         <ringGeometry args={[plinthR * 1.12, plinthR * 1.2, 6, 1, HEX_TURN]} />
-        <meshBasicMaterial color={tokens.accent} transparent opacity={0} toneMapped={false} depthWrite={false} />
+        <meshBasicMaterial color={ledWhite} transparent opacity={0} toneMapped={false} depthWrite={false} />
       </mesh>
 
       <group ref={descent}>

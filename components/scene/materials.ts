@@ -58,6 +58,8 @@ export const pedestal = new MeshStandardMaterial({ color: '#d9dbdd', roughness: 
 export const stone = new MeshStandardMaterial({ color: '#b9bdc1', roughness: 0.88, metalness: 0 });
 
 export const warmLight = '#ffd39a';
+/** Cold white LED light for selection and skill trails; above 1 so the high-tier bloom catches it. */
+export const ledWhite = new Color('#ffffff').multiplyScalar(1.8);
 export const frameMetal = new MeshStandardMaterial({ color: '#718391', metalness: 0.88, roughness: 0.29 });
 
 /** Shared light masks work both with and without the post-processing pass. */
@@ -152,8 +154,8 @@ export const hiveFootMaterial = new MeshBasicMaterial({
 });
 
 /**
- * Medium tier (phones, weak GPUs): drop the most expensive per-pixel features. Called whenever the
- * tier changes; materials are shared singletons, so this switches the whole scene at once.
+ * Medium tier (phones, weak GPUs): drop the most expensive per-pixel features. Called when the scene
+ * mounts with its tier (fixed for the session, or pinned via `?quality=`); materials are shared singletons.
  */
 export function applyQualityToMaterials(quality: 'high' | 'medium') {
   const high = quality === 'high';

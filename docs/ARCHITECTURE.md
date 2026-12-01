@@ -6,8 +6,9 @@ How the apiary portfolio is put together. Product intent lives in [SPEC.md](SPEC
 
 ```text
 content/*.ts ──validate──▶ lib/ (pure model) ──▶ components/scene/ (R3F, client only)
-   typed data              hexLayout, hiveMetrics,     hives, frames, bees, meadow
-                           apiary, routes, quality ──▶ components/ (DOM overlays)
+   typed data              hexLayout, hiveMetrics,     hives, frames, bees, meadow,
+                           apiary, trails, grass,      ground, light trails
+                           routes, quality ──────────▶ components/ (DOM overlays)
                                                        app/ routes = overlays + SEO
 ```
 
@@ -22,9 +23,9 @@ content/*.ts ──validate──▶ lib/ (pure model) ──▶ components/scen
 | `app/` | App Router routes. `(apiary)/layout.tsx` hosts the canvas. `page.tsx` files are the overlays: `/` intro, `/hives/[slug]/` hive panel, `/list/` full 2D view. Also `sitemap.ts` and metadata. |
 | `components/Experience.tsx` | The client boundary that loads the scene. |
 | `components/ui/` | DOM overlays: header, intro card, hive panel and detail, dock, list view, contact dialog. |
-| `components/scene/` | React Three Fiber scene: hives, frames, comb, bees, meadow, lights, camera. Client only. Path-scoped rules: [`.claude/rules/scene.md`](../.claude/rules/scene.md). |
+| `components/scene/` | React Three Fiber scene: hives, frames, comb, bees, flowers, ground and grass, skill trails, lights, camera. Client only. Path-scoped rules: [`.claude/rules/scene.md`](../.claude/rules/scene.md). |
 | `content/` | Typed, publishable data: `hives.ts`, `skills.ts`, `profile.ts`, `beeVerses.ts`, `types.ts`. |
-| `lib/` | Pure, unit-tested logic: layout, metrics, routes, quality detection, content validation, config, design tokens. |
+| `lib/` | Pure, unit-tested logic: layout, metrics, ground trails, grass placement, routes, quality detection and the resolution governor, content validation, config, design tokens. |
 | `state/store.ts` | Zustand store for transient UI state shared by overlays and the scene. |
 | `public/` | Self-hosted assets: `logos/`, `icons/` (normalised SVGs), `fonts/`, `images/`. |
 | `scripts/` | Dev tooling: `serve-out.mjs`, `shots.mjs` (visual review), `normalize-logo.py`. |
@@ -48,6 +49,7 @@ content/*.ts ──validate──▶ lib/ (pure model) ──▶ components/scen
    - `hexLayout.ts` places the hives on a chronological hex spiral.
    - `hiveMetrics.ts` derives height from active months (overlaps count once), tier splits and monograms.
    - `apiary.ts` provides `buildApiary` and `buildMeadow`, using a deterministic PRNG so every build looks the same.
+   - `trails.ts` (`groundTrail`) and `grass.ts` (`scatterGrass`) derive the wavy light trails and the grass field.
 4. `lib/content.ts` exposes the resolved `apiary` and `meadow` to both the overlays and the scene.
 
 ## Routing and state
@@ -62,7 +64,9 @@ content/*.ts ──validate──▶ lib/ (pure model) ──▶ components/scen
 - Geometry is procedural: bevelled hex prisms, an instanced comb, and `CanvasTexture`s for the honeycomb and monograms.
 - Glass is three's built-in `MeshPhysicalMaterial` transmission, one shared pass ([ADR 0003](adr/0003-built-in-transmission-glass.md)). Anything that must show through glass is opaque.
 - Lighting is drei `Lightformer`s. Text is drei `Text` with self-hosted Geist. Nothing is fetched at runtime ([ADR 0004](adr/0004-no-runtime-cdn-fetches.md)).
-- Camera framing for an open hive is the pure `focusPose()`, unit-tested by projecting through a real `PerspectiveCamera`.
+- Camera framing is pure and unit-tested by projecting through a real `PerspectiveCamera`: `focusPose()` for an open hive, `overviewPose()` for the overview, fitted to the viewport. Fog and the maximum orbit distance follow the overview distance.
+- The ground (`Ground.tsx`) is a fogged plane far larger than the camera can reach, with a generated meadow texture and, on the high tier, instanced grass with wind in the vertex shader. Skill links (`SkillLinks.tsx`) are `groundTrail` paths drawn as drei `Line`s: a white core above 1 for the bloom, plus a faint halo for the medium tier.
+- Bee flight maths lives in `beeRoutes.ts`, shared by `Bees.tsx` and the e2e test that taps a bee.
 - Performance rules: [`.claude/rules/scene.md`](../.claude/rules/scene.md).
 
 ## Quality tiers
@@ -72,11 +76,11 @@ content/*.ts ──validate──▶ lib/ (pure model) ──▶ components/scen
 | Tier | When | Rendering |
 |---|---|---|
 | `high` | Capable GPU | Full materials, bloom (`Effects`), 45 bees, DPR up to 2 |
-| `medium` | Mobile, or a runtime downgrade | Half-resolution transmission, no anisotropy, clearcoat or bloom, 20 bees, DPR up to 1.5 |
+| `medium` | Mobile (coarse pointer) | Half-resolution transmission, no anisotropy, clearcoat or bloom, no 3D grass, 20 bees, DPR up to 1.5 |
 | `low` | No WebGL2 or a software renderer | Inline list fallback with a "Try 3D anyway" button |
 
 - `?quality=high|medium|low` pins the tier. E2E tests use `?quality=medium`, because CI Chromium renders with SwiftShader.
-- Runtime downgrades from drei `PerformanceMonitor` never go below `medium`.
+- The tier never changes at runtime. `nextDprGovernor` scales only the DPR between 1 and the tier ceiling after sustained slow frames, and back up with headroom. The DPR is Canvas state passed as the `dpr` prop ([ADR 0007](adr/0007-scale-resolution-not-tier-at-runtime.md)).
 - `prefers-reduced-motion` freezes the bees, disables sway and camera tweens, and switches to `frameloop="demand"`. GSAP tweens must call `invalidate()`.
 - `?shot=1` freezes motion for deterministic screenshots ([runbook](runbooks/visual-review.md)).
 

@@ -1,13 +1,25 @@
 'use client';
 
-import { Canvas } from '@react-three/fiber';
+import { Canvas, type RootState } from '@react-three/fiber';
 import { AgXToneMapping } from 'three';
 import { usePathname, useRouter } from 'next/navigation';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { hiveSlugFromPath, routes } from '@/lib/routes';
+import { dprForFactor } from '@/lib/quality';
 import { useApiary } from '@/state/store';
 import { DECOR_LAYER } from './layers';
 import { Scene } from './Scene';
+
+// Stable Canvas props: the Canvas re-renders on every navigation and DPR step.
+const CAMERA = { fov: 30, near: 0.1, far: 140, position: [0, 12, 23.5] as [number, number, number] };
+const GL_HIGH = { antialias: false, powerPreference: 'high-performance' as const };
+const GL_MEDIUM = { antialias: true, powerPreference: 'high-performance' as const };
+const onCreated = ({ camera, gl, raycaster }: RootState) => {
+  camera.layers.enable(DECOR_LAYER);
+  raycaster.layers.enable(DECOR_LAYER);
+  gl.toneMapping = AgXToneMapping;
+  gl.toneMappingExposure = 1.05;
+};
 
 /** Client-only entry (loaded via next/dynamic with ssr:false). */
 export default function ApiaryCanvas({ paused }: { paused: boolean }) {
@@ -19,6 +31,8 @@ export default function ApiaryCanvas({ paused }: { paused: boolean }) {
   const introDismissed = useApiary((s) => s.introDismissed);
   const setActiveSkill = useApiary((s) => s.setActiveSkill);
   const selectedSlug = hiveSlugFromPath(pathname);
+  // Kept in state and passed as the `dpr` prop: R3F re-applies the prop on every Canvas render.
+  const [dprFactor, setDprFactor] = useState(1);
 
   // Pointer-out never fires once the canvas is hidden or unmounted: clear hover state and the cursor.
   useEffect(() => {
@@ -45,15 +59,10 @@ export default function ApiaryCanvas({ paused }: { paused: boolean }) {
     <Canvas
       data-testid="apiary-canvas"
       frameloop={paused ? 'never' : reducedMotion && !shot ? 'demand' : 'always'}
-      dpr={quality === 'high' ? [1, 2] : [1, 1.5]}
-      camera={{ fov: 30, near: 0.1, far: 140, position: [0, 12, 23.5] }}
-      gl={{ antialias: quality !== 'high', powerPreference: 'high-performance' }}
-      onCreated={({ camera, gl, raycaster }) => {
-        camera.layers.enable(DECOR_LAYER);
-        raycaster.layers.enable(DECOR_LAYER);
-        gl.toneMapping = AgXToneMapping;
-        gl.toneMappingExposure = 1.05;
-      }}
+      dpr={dprForFactor(quality, dprFactor, window.devicePixelRatio)}
+      camera={CAMERA}
+      gl={quality === 'high' ? GL_HIGH : GL_MEDIUM}
+      onCreated={onCreated}
       onPointerMissed={() => {
         setActiveSkill(null);
         if (!selectedSlug) return;
@@ -62,7 +71,7 @@ export default function ApiaryCanvas({ paused }: { paused: boolean }) {
         else router.push(routes.home, { scroll: false });
       }}
     >
-      <Scene selectedSlug={selectedSlug} introActive={!introDismissed && !selectedSlug} quality={quality} onSelect={onSelect} paused={paused} />
+      <Scene selectedSlug={selectedSlug} introActive={!introDismissed && !selectedSlug} quality={quality} onSelect={onSelect} paused={paused} dprFactor={dprFactor} onDprFactor={setDprFactor} />
     </Canvas>
   );
 }

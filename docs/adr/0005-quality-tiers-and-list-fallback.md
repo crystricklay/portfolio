@@ -1,6 +1,6 @@
 # 0005. Use quality tiers with an inline list fallback
 
-- **Status:** Accepted
+- **Status:** Accepted. The runtime downgrade is superseded by [0007](0007-scale-resolution-not-tier-at-runtime.md)
 - **Date:** 2026-11-29
 - **Deviates from:** SPEC §6, which redirected low-tier devices to `/list/`
 

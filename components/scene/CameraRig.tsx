@@ -8,13 +8,14 @@ import type { HiveModel } from '@/lib/apiary';
 import { focusPose } from './focusPose';
 import type { PresentedFrame } from './layout';
 
-const OVERVIEW = { position: new Vector3(0, 12, 23.5), target: new Vector3(0, 0.9, 0) };
 /** The beekeeper's spot at the edge of the apiary, where the intro starts. */
 const ENTRANCE = { position: new Vector3(3, 2.4, 32), target: new Vector3(0, 1.4, 0) };
 const TARGET_BOUNDS = new Box3(new Vector3(-16, -6, -16), new Vector3(16, 8, 16));
 
 interface CameraRigProps {
   selected: HiveModel | null;
+  /** Overview pose fitted to the viewport (`overviewPose`). */
+  overview: { position: Vector3; target: Vector3 };
   frame: PresentedFrame | null;
   inspectedFrame: number | null;
   introActive: boolean;
@@ -25,11 +26,13 @@ interface CameraRigProps {
   enabled: boolean;
 }
 
-export function CameraRig({ selected, frame, inspectedFrame, introActive, resetSignal, reducedMotion, enabled }: CameraRigProps) {
+export function CameraRig({ selected, overview, frame, inspectedFrame, introActive, resetSignal, reducedMotion, enabled }: CameraRigProps) {
   const controls = useRef<CameraControls>(null);
   const getThree = useThree((s) => s.get);
-  // Re-frame an open hive on resize; the overview pose ignores resizes so the visitor's orbit is kept.
-  const sizeKey = useThree((s) => (selected ? `${s.size.width}x${s.size.height}` : 'any'));
+  // Re-frame an open hive on every resize. The overview only re-frames when the layout class changes
+  // (phone/desktop, portrait/landscape), so small resizes keep the visitor's orbit.
+  const sizeKey = useThree((s) => (selected ? `${s.size.width}x${s.size.height}` : `${s.size.width <= 720}:${s.size.width > s.size.height}`));
+  const overviewDistance = overview.position.distanceTo(overview.target);
   const first = useRef(true);
 
   useEffect(() => {
@@ -37,9 +40,12 @@ export function CameraRig({ selected, frame, inspectedFrame, introActive, resetS
     if (!c) return;
     c.minPolarAngle = 0.3;
     c.maxPolarAngle = 1.38;
-    c.maxDistance = 38;
     c.setBoundary(TARGET_BOUNDS);
   }, []);
+
+  useEffect(() => {
+    if (controls.current) controls.current.maxDistance = Math.max(38, overviewDistance * 1.25);
+  }, [overviewDistance]);
 
   useEffect(() => {
     const c = controls.current;
@@ -51,8 +57,10 @@ export function CameraRig({ selected, frame, inspectedFrame, introActive, resetS
     const close = inspectedFrame !== null;
     c.minDistance = close ? 2 : 3;
     c.smoothTime = close ? 0.32 : 0.45;
-    const pose = selected && frame ? focusPose(selected, frame, size, fov, close ? 'frame' : 'hive') : introActive ? ENTRANCE : OVERVIEW;
+    const pose = selected && frame ? focusPose(selected, frame, size, fov, close ? 'frame' : 'hive') : introActive ? ENTRANCE : overview;
     void c.setLookAt(pose.position.x, pose.position.y, pose.position.z, pose.target.x, pose.target.y, pose.target.z, animate);
+    // `overview` is read when the layout class changes (sizeKey), not on every pixel of a resize.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, frame, inspectedFrame, introActive, resetSignal, reducedMotion, sizeKey, getThree]);
 
   // Arrow keys orbit only when nothing else has focus (body or the canvas itself), so lists, panels,

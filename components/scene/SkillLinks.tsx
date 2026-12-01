@@ -1,41 +1,58 @@
 'use client';
 
-import { QuadraticBezierLine } from '@react-three/drei';
+import { Line } from '@react-three/drei';
+import { useMemo } from 'react';
+import { Color } from 'three';
 import type { FlowerModel, HiveModel } from '@/lib/apiary';
-import { tokens } from '@/lib/tokens';
-import { hiveCapHeight, hiveTop } from './layout';
-import { flowerHead } from './Meadow';
+import { groundTrail } from '@/lib/trails';
+import { PLINTH_SCALE } from './layout';
 
-interface Link {
+/** Lifted just above the short grass along the route, so the light reads as lying in the meadow. */
+const TRAIL_HEIGHT = 0.07;
+/** Brighter than white: on the high tier the bloom pass turns the core into an LED glow. */
+const core = new Color('#ffffff').multiplyScalar(2.2);
+const halo = new Color('#f4fbff');
+
+interface Trail {
   key: string;
-  start: [number, number, number];
-  end: [number, number, number];
-  mid: [number, number, number];
+  points: [number, number, number][];
 }
 
-/** Continuous arcs between flowers and the lids of hives that share a skill. */
+function stableSeed(key: string) {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Glowing white trails meandering along the ground from each hive's plinth to the flowers of its skills. */
 export function SkillLinks({ pairs }: { pairs: { hive: HiveModel; flower: FlowerModel }[] }) {
-  const links: Link[] = pairs.map(({ hive, flower }) => {
-    const start = flowerHead(flower);
-    const end: [number, number, number] = [hive.position[0], hiveTop(hive.tierHeights) + hiveCapHeight(hive.hive.type), hive.position[2]];
-    const mid: [number, number, number] = [(start[0] + end[0]) / 2, Math.max(start[1], end[1]) + 1.25, (start[2] + end[2]) / 2];
-    return { key: `${hive.hive.slug}:${flower.skill.id}`, start, end, mid };
-  });
+  const trails: Trail[] = useMemo(
+    () =>
+      pairs.map(({ hive, flower }) => {
+        const [hx, , hz] = hive.position;
+        const [fx, , fz] = flower.position;
+        const length = Math.hypot(fx - hx, fz - hz) || 1;
+        const ux = (fx - hx) / length;
+        const uz = (fz - hz) / length;
+        // Leave from the plinth's edge and stop at the flower's light pool, not at the centres.
+        const plinth = hive.radius * PLINTH_SCALE + 0.12;
+        const foot = 0.2;
+        const key = `${hive.hive.slug}:${flower.skill.id}`;
+        return {
+          key,
+          points: groundTrail([hx + ux * plinth, hz + uz * plinth], [fx - ux * foot, fz - uz * foot], { height: TRAIL_HEIGHT, seed: stableSeed(key) }),
+        };
+      }),
+    [pairs],
+  );
+
   return (
     <group name="skill-links">
-      {links.map((l) => (
-        <QuadraticBezierLine
-          key={l.key}
-          start={l.start}
-          end={l.end}
-          mid={l.mid}
-          color={tokens.accentInk}
-          lineWidth={2.4}
-          transparent
-          opacity={0.9}
-          depthWrite={false}
-          toneMapped={false}
-        />
+      {trails.map((t) => (
+        <group key={t.key}>
+          <Line points={t.points} color={halo} lineWidth={7} transparent opacity={0.3} depthWrite={false} toneMapped={false} />
+          <Line points={t.points} color={core} lineWidth={2} transparent opacity={0.95} depthWrite={false} toneMapped={false} />
+        </group>
       ))}
     </group>
   );
