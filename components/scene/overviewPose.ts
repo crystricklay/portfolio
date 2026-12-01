@@ -90,3 +90,9 @@ export function overviewPose(apiary: readonly HiveModel[], viewport: Viewport, f
   const { target } = place(far);
   return { position: target.clone().addScaledVector(back, far), target };
 }
+
+/** Fog window for a camera at `distance` from the apiary centre: the hives stay clear, the horizon melts. */
+export function fogRange(distance: number, cameraFar: number): { near: number; far: number } {
+  const near = distance + 3;
+  return { near, far: Math.max(near + 1, Math.min(distance + 34, cameraFar - 5)) };
+}

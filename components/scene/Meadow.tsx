@@ -166,6 +166,8 @@ export function Meadow({ flowers, lit, hoveredSkill, animate, onHoverSkill, onTo
             center
             className={styles.skillName}
             zIndexRange={[2, 0]}
+            // Decorative echo of the hive's skills, which the panel and the list view expose as text.
+            aria-hidden
           >
             {f.skill.name}
           </Html>

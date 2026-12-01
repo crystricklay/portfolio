@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { beePoint, beeRoutes } from '../components/scene/beeRoutes';
 import { focusPose } from '../components/scene/focusPose';
-import { hiveCapHeight, hiveTop, presentedFrame } from '../components/scene/layout';
+import { PLINTH_SCALE, hiveCapHeight, hiveTop, presentedFrame } from '../components/scene/layout';
 import { overviewPose, overviewStage } from '../components/scene/overviewPose';
 import { flowerHead } from '../lib/apiary';
 import { apiary, meadow } from '../lib/content';
@@ -29,8 +29,15 @@ function clearBeePosition(viewport: { width: number; height: number }) {
     const p = v.clone().project(camera);
     return { x: ((p.x + 1) * viewport.width) / 2, y: ((1 - p.y) * viewport.height) / 2 };
   };
+  // Every hive's outline (plinth and lid corners, and their midpoints up the body) and every flower head.
   const obstacles = [
-    ...apiary.flatMap((h) => [0, 0.5, 1].map((k) => toScreen(new Vector3(h.position[0], k * (hiveTop(h.tierHeights) + hiveCapHeight(h.hive.type)), h.position[2])))),
+    ...apiary.flatMap((h) => {
+      const radius = h.radius * PLINTH_SCALE * 1.15;
+      const top = hiveTop(h.tierHeights) + hiveCapHeight(h.hive.type);
+      return Array.from({ length: 6 }, (_, i) => (i * Math.PI) / 3).flatMap((a) =>
+        [0, 0.5, 1].map((k) => toScreen(new Vector3(h.position[0] + radius * Math.cos(a), k * top, h.position[2] + radius * Math.sin(a)))),
+      );
+    }),
     ...meadow.map((f) => toScreen(new Vector3(...flowerHead(f)))),
   ];
   const stage = overviewStage(viewport);
@@ -40,6 +47,7 @@ function clearBeePosition(viewport: { width: number; height: number }) {
   const clearance = (p: { x: number; y: number }) => Math.min(...obstacles.map((o) => Math.hypot(o.x - p.x, o.y - p.y)));
   const best = candidates.sort((a, b) => clearance(b) - clearance(a))[0];
   expect(best, 'a bee is visible in the overview').toBeDefined();
+  expect(clearance(best), 'the bee is clear of hives and flowers').toBeGreaterThan(30);
   return { x: Math.round(best.x), y: Math.round(best.y) };
 }
 

@@ -154,8 +154,8 @@ export const hiveFootMaterial = new MeshBasicMaterial({
 });
 
 /**
- * Medium tier (phones, weak GPUs): drop the most expensive per-pixel features. Called whenever the
- * tier changes; materials are shared singletons, so this switches the whole scene at once.
+ * Medium tier (phones, weak GPUs): drop the most expensive per-pixel features. Called when the scene
+ * mounts with its tier (fixed for the session, or pinned via `?quality=`); materials are shared singletons.
  */
 export function applyQualityToMaterials(quality: 'high' | 'medium') {
   const high = quality === 'high';

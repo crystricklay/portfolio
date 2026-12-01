@@ -3,6 +3,7 @@
 import { Environment, Lightformer } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
+import { Fog, Vector3 } from 'three';
 import { apiary, meadow } from '@/lib/content';
 import { initialDprGovernor, nextDprGovernor, type Quality } from '@/lib/quality';
 import { tokens } from '@/lib/tokens';
@@ -15,7 +16,7 @@ import { Hive } from './Hive';
 import { presentedFrame } from './layout';
 import { applyQualityToMaterials, warmLight } from './materials';
 import { Meadow } from './Meadow';
-import { overviewPose } from './overviewPose';
+import { fogRange, overviewPose } from './overviewPose';
 import { SkillLinks } from './SkillLinks';
 
 interface SceneProps {
@@ -25,10 +26,11 @@ interface SceneProps {
   onSelect: (slug: string) => void;
   paused: boolean;
   /** Runtime resolution factor (0..1) from the governor; the tier itself never changes at runtime. */
+  dprFactor: number;
   onDprFactor: (factor: number) => void;
 }
 
-export function Scene({ selectedSlug, introActive, quality, onSelect, paused, onDprFactor }: SceneProps) {
+export function Scene({ selectedSlug, introActive, quality, onSelect, paused, dprFactor, onDprFactor }: SceneProps) {
   const getThree = useThree((s) => s.get);
   const prefersReducedMotion = useApiary((s) => s.reducedMotion);
   const shot = useApiary((s) => s.shot);
@@ -70,7 +72,7 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused, on
     };
   }, [getThree, setSceneReady]);
 
-  // Full-resolution refraction keeps the glass crisp; the medium tier reduces DPR and bee density.
+  // Full-resolution refraction keeps the glass crisp on the high tier; medium samples glass at half size.
   useEffect(() => {
     getThree().gl.transmissionResolutionScale = quality === 'high' ? 1 : 0.5;
     applyQualityToMaterials(quality);
@@ -110,8 +112,9 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused, on
   return (
     <>
       <color attach="background" args={[tokens.fog]} />
-      {/* Fog starts just behind the apiary at any framing distance, so the meadow melts into the horizon. */}
+      {/* Fog follows the camera's distance (FogRig), so the meadow melts into the horizon at any zoom. */}
       <fog attach="fog" args={[tokens.fog, overviewDistance + 3, overviewDistance + 34]} />
+      <FogRig />
 
       {/* Gallery lighting from light formers (no HDRI, no CDN). Tall strips draw crisp vertical
           highlights along the bevelled glass edges; a large soft box keeps the tops bright. */}
@@ -186,14 +189,15 @@ export function Scene({ selectedSlug, introActive, quality, onSelect, paused, on
 
       {quality === 'high' && <Effects />}
       {/* Only a continuous loop gives meaningful frame times (demand mode renders sparse frames). */}
-      {!pinned && sceneReady && !paused && !reducedMotion && <ResolutionGovernor onFactor={onDprFactor} />}
+      {!pinned && sceneReady && !paused && !reducedMotion && <ResolutionGovernor factor={dprFactor} onFactor={onDprFactor} />}
     </>
   );
 }
 
 /** Measures one-second windows of continuous rendering and reports resolution factor changes. */
-function ResolutionGovernor({ onFactor }: { onFactor: (factor: number) => void }) {
-  const governor = useRef(initialDprGovernor());
+function ResolutionGovernor({ factor, onFactor }: { factor: number; onFactor: (factor: number) => void }) {
+  // Resume from the current factor: the governor unmounts while the canvas is paused (list view).
+  const governor = useRef({ ...initialDprGovernor(), factor });
   const measure = useRef({ start: -1, frames: 0, longest: 0, last: 0 });
   useFrame(() => {
     const now = performance.now();
@@ -210,6 +214,19 @@ function ResolutionGovernor({ onFactor }: { onFactor: (factor: number) => void }
     if (next.factor !== governor.current.factor) onFactor(next.factor);
     governor.current = next;
     measure.current = { start: now, frames: 0, longest: 0, last: now };
+  });
+  return null;
+}
+
+const APIARY_CENTRE = new Vector3(0, 1, 0);
+
+/** Keeps the hives clear of fog and the horizon misty, whether the visitor zooms in or out. */
+function FogRig() {
+  useFrame(({ scene, camera }) => {
+    if (!(scene.fog instanceof Fog) || !('far' in camera)) return;
+    const { near, far } = fogRange(camera.position.distanceTo(APIARY_CENTRE), camera.far);
+    scene.fog.near = near;
+    scene.fog.far = far;
   });
   return null;
 }

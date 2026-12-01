@@ -1,7 +1,7 @@
 'use client';
 
 import { useFrame } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   BufferGeometry,
   Color,
@@ -159,6 +159,12 @@ export function Ground({ hives, flowers, quality, animate }: GroundProps) {
   const frost = useMemo(() => meadowTexture(), []);
   const geometry = useMemo(() => bladeGeometry(), []);
   const material = useMemo(() => grassMaterial(), []);
+  // Generated resources are not owned by any JSX element, so R3F would not dispose of them.
+  useEffect(() => () => {
+    frost.dispose();
+    geometry.dispose();
+    material.dispose();
+  }, [frost, geometry, material]);
 
   const blades = useMemo(() => {
     const clearings: GrassClearing[] = [

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { apiary } from '@/lib/content';
-import { overviewPose, overviewStage } from './overviewPose';
+import { fogRange, overviewPose, overviewStage } from './overviewPose';
 import { PLINTH_SCALE, hiveCapHeight, hiveTop } from './layout';
 
 const VIEWPORTS = [
@@ -77,5 +77,17 @@ describe('overviewPose', () => {
       return p.position.distanceTo(p.target);
     };
     expect(distance({ width: 390, height: 844 })).toBeGreaterThan(distance({ width: 1440, height: 900 }));
+  });
+});
+
+describe('fogRange', () => {
+  it('starts behind the apiary at any distance', () => {
+    for (const d of [12, 17, 39, 60]) expect(fogRange(d, 140).near).toBeGreaterThan(d);
+  });
+
+  it('ends before the far plane, so the ground never pops at the horizon', () => {
+    expect(fogRange(17, 140).far).toBe(51);
+    expect(fogRange(120, 140).far).toBeLessThanOrEqual(135);
+    expect(fogRange(140, 140).far).toBeGreaterThan(fogRange(140, 140).near);
   });
 });

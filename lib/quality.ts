@@ -47,7 +47,7 @@ const MAX_DPR: Record<Exclude<Quality, 'low'>, number> = { high: 2, medium: 1.5 
 /**
  * Runtime adaptation. The tier (materials, effects) is fixed at start-up; under sustained load only the
  * resolution scales between 1 and the tier ceiling, in quarter steps, and it recovers with headroom.
- * `factor` is drei PerformanceMonitor's 0..1 factor. Never renders above the device pixel ratio.
+ * `factor` is the 0..1 factor from `nextDprGovernor`. Never renders above the device pixel ratio.
  */
 export function dprForFactor(quality: Exclude<Quality, 'low'>, factor: number, deviceRatio: number): number {
   const ceiling = Math.max(1, Math.min(MAX_DPR[quality], deviceRatio));
